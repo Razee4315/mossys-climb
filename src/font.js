@@ -40,7 +40,19 @@ const Font = (() => {
     '▼': '.......|.......|#######|.#####.|..###..|...#...|.......',
     '♪': '..###|..#.#|..#..|..#..|###..|###..|.....', '¤': '.###.|#...#|#...#|#####|##.##|##.##|#####',
     '✓': '......|.....#|....#.|#..#..|.##...|......|......',
+    '⚡': '...##|..##.|.##..|#####|..##.|.##..|##...',
+    '👑': '.......|#..#..#|##.#.##|#######|#######|#######|.......',
+    '🛡': '#####|#####|#####|#####|.###.|.###.|..#..',
+    '🔥': '..#..|..#..|.##.#|.####|#####|#####|.###.',
+    '❄': '..#..|#.#.#|.###.|#####|.###.|#.#.#|..#..',
+    '🏆': '#######|#.###.#|.#####.|..###..|...#...|..###..|.#####.',
+    '~': '.....|.....|.#...|#.#.#|...#.|.....|.....',
+    '|': '#|#|#|#|#|#|#',
+    '[': '##|#.|#.|#.|#.|#.|##', ']': '##|.#|.#|.#|.#|.#|##',
+    '&': '.##..|#..#.|.##..|#.#.#|#..#.|#..#.|.##.#',
   };
+  // zero-width code points (emoji presentation selector, joiner) are skipped when drawing
+  const ZW = new Set(['️', '︎', '‍']);
   const CELL = 8;
   const chars = Object.keys(G);
   const metrics = {};
@@ -73,10 +85,11 @@ const Font = (() => {
     const m = metrics[ch] || metrics['?'];
     return m.w;
   }
+  // iterate by code point so astral symbols (👑 🔥 🏆 …) count as one glyph, not two
   function lineWidth(line, scale = 1) {
-    let w = 0;
-    for (let i = 0; i < line.length; i++) w += glyphW(line[i]) + (i < line.length - 1 ? 1 : 0);
-    return w * scale;
+    let w = 0, n = 0;
+    for (const ch of line) { if (ZW.has(ch)) continue; w += glyphW(ch); n++; }
+    return (n > 1 ? w + n - 1 : w) * scale;
   }
   function width(str, scale = 1) {
     return Math.max(...String(str).toUpperCase().split('\n').map((l) => lineWidth(l, scale)));
@@ -84,6 +97,7 @@ const Font = (() => {
   function drawLine(img, line, x, y, scale, g) {
     let cx = x;
     for (const ch of line) {
+      if (ZW.has(ch)) continue;
       if (ch === ' ') { cx += (SPACE + 1) * scale; continue; }
       const m = metrics[ch] || metrics['?'];
       g.drawImage(img, m.sx, 0, m.w, 7, cx, y, m.w * scale, 7 * scale);

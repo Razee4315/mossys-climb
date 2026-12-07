@@ -1,5 +1,6 @@
 // =====================================================================
-//  ART — pixel sprites (auto-outlined), characters, enemies, items
+//  ART — pixel sprites (auto-outlined), 10 climbers, enemies, 4 bosses,
+//  hats, power-ups, interactive props & pre-baked lighting masks
 // =====================================================================
 function newCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 
@@ -61,7 +62,7 @@ function whiteOf(s, flip) {
 function spr(s, x, y, flip = false, g = ctx) { g.drawImage(flip ? s.f : s.c, Math.round(x) - 1, Math.round(y) - 1); }
 
 // ---------------------------------------------------------------------
-//  Playable characters (16x17 frames built from a body + legs)
+//  Playable characters (16x17 frames built from a 16x13 body + 16x3 legs)
 // ---------------------------------------------------------------------
 const BODIES = {
   frog: [
@@ -154,7 +155,53 @@ const BODIES = {
     '...ssSSaBBBa....',
     '.....aaaaaa.....',
   ],
+  axolotl: [
+    '.C..C......C..C.',
+    '..CC.hAAAAh.CC..',
+    '.C..hAAAAAAh..C.',
+    '..ChAAAAAAAAhC..',
+    '..hAAAwkAAwkAa..',
+    '..hAAAwkAAwkAa..',
+    '..AACAAAAAACAA..',
+    '.hAAABBBBBBAAa..',
+    'hAAABBBBBBBBAa..',
+    'cAAABBBBBBBBAa..',
+    '.cAABBBBBBBBa...',
+    '..aaAbbbbbbAa...',
+    '....aaaaaaaa....',
+  ],
+  squirrel: [
+    '.hh......hA..hA.',
+    'hAAh....hAAhhAAh',
+    'hAah...hAAAAAAAa',
+    'hAAh...hAAAAwkAA',
+    'hAAah..hAAAAwkAA',
+    '.hAAh.hAAAAAAACC',
+    '.hAAa.aAABBBBAAc',
+    '..hAAaaABBBBBBa.',
+    '..aAAAAABBBBBBa.',
+    '...aAAABBBBBBa..',
+    '...aaAABBBBBa...',
+    '.....aAbbbba....',
+    '......aaaaa.....',
+  ],
+  owl: [
+    '....Cc....Cc....',
+    '...hAAhhhhAAh...',
+    '..hAAAAAAAAAAa..',
+    '..hAAwwAAwwAAa..',
+    '..hAAwkAAwkAAa..',
+    '..hAAAACCAAAAa..',
+    '.aAAaaAccaaAAaa.',
+    'aAAaaaBBBBaaaAAa',
+    'aAAaaBBbBBbaaAAa',
+    '.aAAaBBBBBBaAAa.',
+    '..aAaBBbBBbaAa..',
+    '...aaAbbbbAaa...',
+    '.....aaaaaa.....',
+  ],
 };
+
 const LEGS = {
   chunky: {
     stand: ['....LL....LL....', '....LL....LL....', '....LFF...LFF...'],
@@ -176,64 +223,88 @@ const CHARACTERS = [
   {
     id: 'mossy', name: 'MOSSY', species: 'TREE FROG', body: 'frog', legs: 'chunky', outline: '#13261b',
     pal: { A: '#5ccf5a', a: '#2f8d47', h: '#a6f27c', B: '#f4ec8e', b: '#cfc25f', w: '#ffffff', k: '#1b1b2e', C: '#ff8fae', c: '#c9507a', L: '#46b452', F: '#2f8d47' },
-    speed: 112, hearts: 3, ability: 'grip', scarf: '#ff4d6d',
-    tagline: 'STICKY FINGERS, BRAVE HEART.',
-    power: 'WALL GRIP: SLIDES SLOWLY AND KICKS OFF WALLS HIGHER.',
+    speed: 115, hearts: 3, ability: 'grip', scarf: '#ff4d6d', accent: '#7aff9a',
+    tagline: 'STICKY FINGERS, STRETCHY TONGUE, BRAVE HEART.',
+    power: 'TONGUE GRAPPLE ({action}): SNATCH GEMS, PULL FOES & LATCH ONTO RINGS/WALLS. SLOW WALL-SLIDE!',
     stats: { speed: 3, jump: 3, wall: 5, tough: 3 },
   },
   {
     id: 'pip', name: 'PIP', species: 'BLUEBIRD', body: 'bird', legs: 'thin', outline: '#101a38',
     pal: { A: '#4aa8ff', a: '#2a5fc0', h: '#a8dcff', B: '#f4f8ff', b: '#c8d4ea', w: '#ffffff', k: '#14182a', C: '#ffb02e', c: '#d06a14', L: '#ffb02e', F: '#d06a14' },
-    speed: 108, hearts: 3, ability: 'double', scarf: '#ffd84a',
+    speed: 112, hearts: 3, ability: 'double', scarf: '#ffd84a', accent: '#7ae0ff',
     tagline: 'TOO SMALL TO FLY. TOO STUBBORN TO FALL.',
-    power: 'FLUTTER: PRESS {jump} AGAIN IN THE AIR FOR A DOUBLE JUMP.',
+    power: 'DOUBLE JUMP + GALE GUST ({action}): BLAST WIND TO BOOST UP & DEFLECT SHOTS!',
     stats: { speed: 3, jump: 5, wall: 3, tough: 3 },
   },
   {
     id: 'ember', name: 'EMBER', species: 'RED FOX', body: 'fox', legs: 'chunky', outline: '#2a140c',
     pal: { A: '#ff8a2e', a: '#c4521a', h: '#ffc07a', B: '#fff4e8', b: '#e0c8b4', w: '#ffffff', k: '#1e1420', C: '#ff8a2e', c: '#c4521a', L: '#c4521a', F: '#3a2020' },
-    speed: 124, hearts: 3, ability: 'dash', scarf: '#3ad1b5',
-    tagline: 'FASTEST PAWS ON THE MOUNTAIN.',
-    power: 'DASH: PRESS {action} TO BURST SIDEWAYS. DASHING THROUGH ENEMIES DEFEATS THEM.',
+    speed: 126, hearts: 3, ability: 'dash', scarf: '#3ad1b5', accent: '#ff9a3a',
+    tagline: 'BLAZING PAWS ACROSS THE MOUNTAIN.',
+    power: 'FLAME DASH ({action}): 8-WAY FIRE BURST THAT SCORCHES FOES & RESETS ON EVERY KO!',
     stats: { speed: 5, jump: 3, wall: 3, tough: 3 },
   },
   {
     id: 'bruno', name: 'BRUNO', species: 'BEAR CUB', body: 'bear', legs: 'chunky', outline: '#22140a',
     pal: { A: '#a86a3c', a: '#6e4022', h: '#d29a62', B: '#f0d0a0', b: '#c8a070', w: '#ffffff', k: '#1e1410', C: '#ff9aa8', c: '#c86a7a', L: '#6e4022', F: '#3e2414' },
-    speed: 106, hearts: 5, ability: 'slam', scarf: '#4cc95a',
-    tagline: 'SOFT FUR. HARD HEAD. FIVE HEARTS.',
-    power: 'GROUND SLAM: PRESS {action} IN THE AIR TO SMASH DOWN. CRUSHES EVEN SPIKY FOES.',
-    stats: { speed: 2, jump: 3, wall: 3, tough: 5 },
+    speed: 108, hearts: 5, ability: 'slam', scarf: '#4cc95a', accent: '#ffd080',
+    tagline: 'SOFT FUR. TITAN PAWS. FIVE HEARTS.',
+    power: 'SEISMIC SLAM ({action}): SMASH DOWN TO SEND TWIN SHOCKWAVES & CRUSH SPIKY FOES!',
+    stats: { speed: 3, jump: 3, wall: 3, tough: 5 },
   },
   {
-    id: 'luna', name: 'LUNA', species: 'MOON BUNNY', body: 'bunny', legs: 'thin', outline: '#24183a', unlockAt: 2,
+    id: 'luna', name: 'LUNA', species: 'MOON BUNNY', body: 'bunny', legs: 'thin', outline: '#24183a', unlockAt: 1,
     pal: { A: '#f2ecfc', a: '#b0a0d4', h: '#ffffff', B: '#ffe0ee', b: '#e0a8c4', w: '#ffffff', k: '#1c1430', C: '#ff9ac4', c: '#d0608e', L: '#b0a0d4', F: '#8a78b8' },
-    speed: 110, hearts: 3, ability: 'glide', jump: 1.06, scarf: '#9a6aff',
-    tagline: 'BIG EARS. BIGGER DREAMS.',
-    power: 'EAR GLIDE: HOLD {jump} WHILE FALLING TO FLOAT GENTLY DOWN. JUMPS A BIT HIGHER TOO.',
-    stats: { speed: 3, jump: 4, wall: 3, tough: 3 },
+    speed: 114, hearts: 3, ability: 'glide', jump: 1.07, scarf: '#9a6aff', accent: '#d8b4ff',
+    tagline: 'STARLIGHT EARS, LUNAR STEPS.',
+    power: 'EAR GLIDE (HOLD {jump}) + MOON BLINK ({action}): PHASE WARP THROUGH HAZARDS & SHOTS!',
+    stats: { speed: 4, jump: 5, wall: 3, tough: 3 },
+  },
+  {
+    id: 'coral', name: 'CORAL', species: 'AXOLOTL', body: 'axolotl', legs: 'chunky', outline: '#2a1228', unlockAt: 3,
+    pal: { A: '#ff9ec4', a: '#c85a8a', h: '#ffd8e8', B: '#fff0f6', b: '#e0b8cc', w: '#ffffff', k: '#1a1024', C: '#ff4d88', c: '#3ad1e8', L: '#ff7aa8', F: '#c85a8a' },
+    speed: 114, hearts: 4, ability: 'bubble', scarf: '#4ae0ff', accent: '#6cf0ff',
+    tagline: 'SPLASHY SMILE, BOUNCY BUBBLES.',
+    power: 'BUBBLE CANNON ({action}): FIRE MAGIC BUBBLES THAT TRAP FOES AS BOUNCY PLATFORMS!',
+    stats: { speed: 3, jump: 4, wall: 3, tough: 4 },
   },
   {
     id: 'quill', name: 'QUILL', species: 'HEDGEHOG', body: 'hedgehog', legs: 'chunky', outline: '#1a1430', unlockAt: 5,
     pal: { S: '#5a6ad8', s: '#2e3486', A: '#f0b878', a: '#b07240', h: '#ffe0b0', B: '#fff0d8', b: '#e0c8a8', w: '#ffffff', k: '#1c1420', C: '#f0b878', c: '#b07240', L: '#b07240', F: '#3a2a3a' },
-    speed: 116, hearts: 4, ability: 'roll', scarf: '#ff9a2a',
+    speed: 118, hearts: 4, ability: 'roll', scarf: '#ff9a2a', accent: '#7a8aff',
     tagline: 'A BALL OF SPIKES WITH A HEART OF GOLD.',
-    power: 'SPIN ROLL: PRESS {action} TO CURL UP AND BOWL THROUGH ANY FOE. SPIKY ONES TOO!',
-    stats: { speed: 4, jump: 3, wall: 3, tough: 4 },
+    power: 'TURBO SPIN ({action}): CURL UP, BOWL THROUGH SPIKY FOES & RICOCHET OFF WALLS!',
+    stats: { speed: 5, jump: 3, wall: 3, tough: 4 },
   },
   {
-    id: 'golden', name: 'GOLDEN MOSSY', species: 'LEGEND', body: 'frog', legs: 'chunky', outline: '#3a2408', secret: true,
+    id: 'zap', name: 'ZAP', species: 'SPARK SQUIRREL', body: 'squirrel', legs: 'thin', outline: '#241a08', unlockAt: 7,
+    pal: { A: '#ffd84a', a: '#c98818', h: '#fff8b8', B: '#fffaf0', b: '#e0cfa0', w: '#ffffff', k: '#1a1428', C: '#4ae0ff', c: '#1a8ac0', L: '#c98818', F: '#6a4010' },
+    speed: 128, hearts: 3, ability: 'zap', scarf: '#4ae0ff', accent: '#fff06a',
+    tagline: 'CRACKLING ENERGY IN EVERY LEAP.',
+    power: 'CHAIN LIGHTNING ({action}): UNLEASH VOLT ARCS THAT ZAP NEARBY FOES & BOOST SPEED!',
+    stats: { speed: 5, jump: 4, wall: 4, tough: 3 },
+  },
+  {
+    id: 'nyx', name: 'NYX', species: 'SHADOW OWL', body: 'owl', legs: 'thin', outline: '#140c24', unlockAt: 10,
+    pal: { A: '#6a4ea8', a: '#3a2668', h: '#a88cf0', B: '#d8cef4', b: '#9a8ec0', w: '#ffd84a', k: '#120a20', C: '#ffb04a', c: '#c87020', L: '#ffb04a', F: '#9a5018' },
+    speed: 118, hearts: 4, ability: 'swoop', jump: 1.05, scarf: '#ffd84a', accent: '#c08aff',
+    tagline: 'SILENT WINGS. FEARLESS IN THE DARK.',
+    power: 'PHANTOM SWOOP ({action}): INVULNERABLE DIAGONAL SLICE + BRIGHT NIGHT VISION AURA!',
+    stats: { speed: 4, jump: 5, wall: 4, tough: 4 },
+  },
+  {
+    id: 'golden', name: 'GOLDEN MOSSY', species: 'SUMMIT LEGEND', body: 'frog', legs: 'chunky', outline: '#3a2408', secret: true,
     pal: { A: '#ffd34a', a: '#c98a1c', h: '#fff3a8', B: '#fff7d6', b: '#e8cf8a', w: '#ffffff', k: '#2a1a0a', C: '#ff9a6a', c: '#b85a2a', L: '#f0b832', F: '#b07a18' },
-    speed: 118, hearts: 3, ability: 'all', scarf: '#8a5aff',
-    tagline: 'THE FROG WHO REACHED THE SUMMIT.',
-    power: 'ALL POWERS: WALL GRIP, DOUBLE JUMP AND DASH.',
-    stats: { speed: 4, jump: 5, wall: 5, tough: 3 },
+    speed: 124, hearts: 4, ability: 'all', scarf: '#9a6aff', accent: '#ffd84a',
+    tagline: 'THE HERO WHO RECLAIMED THE DAWN.',
+    power: 'LEGENDARY: TONGUE GRAPPLE, WALL GRIP, DOUBLE JUMP, FLAME DASH & GEM MAGNET AURA!',
+    stats: { speed: 5, jump: 5, wall: 5, tough: 4 },
   },
 ];
+
 const charById = (id) => CHARACTERS.find((c) => c.id === id) || CHARACTERS[0];
-// secret climbers need the summit; some others are earned by clearing a world
 function charUnlocked(c) {
-  if (c.secret) return !!Save.data.secret;
+  if (c.secret) return !!Save.data.secret || (typeof Save.totalStars === 'function' && Save.totalStars() >= 28);
   if (c.unlockAt != null) return !!(Save.data.levels[c.unlockAt] && Save.data.levels[c.unlockAt].done);
   return true;
 }
@@ -244,13 +315,12 @@ function composeChar(def, bob, legKey, blink = false) {
   BODIES[def.body].forEach((r, i) => {
     const y = 1 + bob + i;
     if (y < 0 || y > 16) return;
-    // blinking: lids close over the eyes (only rows that hold an eye white)
     const lid = blink && r.includes('w');
     for (let x = 0; x < 16; x++) if (r[x] !== '.') rows[y][x] = lid && r[x] === 'w' ? 'A' : lid && r[x] === 'k' ? 'a' : r[x];
   });
   return rows.map((r) => r.join(''));
 }
-// a curled-up ball (rolling / spinning frames), drawn from the character's palette
+
 function ballSprite(def, rot) {
   const P = def.pal, rows = [];
   const spikes = def.body === 'hedgehog';
@@ -269,6 +339,7 @@ function ballSprite(def, rot) {
   }
   return makeSprite(rows, P, def.outline, def.id + 'ball');
 }
+
 function buildCharFrames(def) {
   const mk = (bob, legs, blink) => makeSprite(composeChar(def, bob, legs, blink), def.pal, def.outline, def.id);
   return {
@@ -280,7 +351,7 @@ function buildCharFrames(def) {
 }
 
 // ---------------------------------------------------------------------
-//  Enemies, items, props
+//  Palettes & Sprite Rows
 // ---------------------------------------------------------------------
 const PAL = {
   beetle: { A: '#e8434f', a: '#9b1d3a', h: '#ff9aa0', k: '#1d1a2b', w: '#ffffff' },
@@ -308,10 +379,43 @@ const PAL = {
   cloudy: { A: '#8c92b4', a: '#5a6084', h: '#c8d0ea', k: '#1a1428', w: '#ffffff', Y: '#ffd84a' },
   penguin: { A: '#2c3450', a: '#161a2c', h: '#4a5478', w: '#ffffff', b: '#c8d8ec', Y: '#ffa82e', y: '#d06a14', k: '#0c0c18', R: '#ff4d6d' },
   ball: { A: '#2a2a40', a: '#12121e', h: '#6a6a90', w: '#ffffff', r: '#ff3a5a', Y: '#ffd84a', k: '#ff3a5a' },
+  // New enemies
+  shielder: { A: '#4a64a8', a: '#283868', h: '#8ca8ec', S: '#d8e2f0', s: '#7e8aa6', Y: '#ffd84a', w: '#ffffff', k: '#141424' },
+  frostwisp: { A: '#8ce0ff', a: '#3a8cc8', h: '#ffffff', b: '#c4f0ff', k: '#10243a', w: '#ffffff' },
+  hopper: { R: '#ff5a9a', r: '#b82868', h: '#ffc8e0', B: '#fff0d8', b: '#d0b898', k: '#241420', w: '#ffffff' },
+  thorner: { G: '#3ca850', g: '#1e6a30', h: '#8cf07a', R: '#ff4d6d', Y: '#ffd84a', k: '#142414' },
+  magmaroll: { A: '#4a282c', a: '#261216', R: '#ff6a1a', Y: '#ffd84a', w: '#ffffff', k: '#14080a' },
+  // New Bosses
+  bramble: { A: '#6a4430', a: '#3e2418', h: '#9e6c4e', G: '#4cc95a', g: '#2a7a36', Y: '#ffd84a', y: '#b87a14', w: '#fff8e8', r: '#ff3a5a', k: '#1a100c' },
+  brambleHurt: { A: '#ff6a7a', a: '#a82a3e', h: '#ffc0c8', G: '#a6f27c', g: '#4cc95a', Y: '#ffffff', y: '#ffd84a', w: '#ffffff', r: '#ffffff', k: '#1a100c' },
+  ignis: { A: '#e84818', a: '#961c0c', h: '#ff9a4a', Y: '#ffe066', y: '#ff7a1a', O: '#3a2a38', o: '#1e1622', w: '#ffffff', k: '#18080a' },
+  ignisCool: { A: '#6a6484', a: '#3c3650', h: '#a8a2c4', Y: '#9ad8ff', y: '#4a88c0', O: '#4a4460', o: '#262234', w: '#ffffff', k: '#141220' },
+  glacia: { A: '#e8f4ff', a: '#88b4dc', h: '#ffffff', C: '#4ae0ff', c: '#1a7ab8', Y: '#ffd84a', w: '#ffffff', k: '#142038' },
+  glaciaHurt: { A: '#ff9ab4', a: '#b04a6a', h: '#ffffff', C: '#ffffff', c: '#ff7aa8', Y: '#ffd84a', w: '#ffffff', k: '#142038' },
+  // Powerups & interactive props
   pStar: { Y: '#ffd84a', y: '#d08a1a', h: '#fff6b0', w: '#ffffff', k: '#3a2408' },
   pShield: { A: '#4ab4ff', a: '#1a5ac0', h: '#b8ecff', w: '#ffffff' },
   pWings: { A: '#ffffff', a: '#9ab8e8', h: '#ffffff', b: '#c8dcf8' },
   pMagnet: { R: '#ff4d6d', r: '#b81d45', B: '#4a8aff', b: '#2a4ab0', S: '#f0f4ff', s: '#9aa4bc' },
+  pChrono: { Y: '#ffd84a', y: '#a86a18', C: '#4ae0ff', c: '#1a8ac0', h: '#ffffff', w: '#d8faff' },
+  pInferno: { R: '#ff4a1a', r: '#a81c0c', Y: '#ffd84a', h: '#fff4a0', w: '#ffffff' },
+  pTitan: { A: '#d88a34', a: '#8a4c14', h: '#ffd87a', G: '#7a4a20', g: '#4a2a10', Y: '#ffd84a' },
+  relic: { Y: '#ffd84a', y: '#c87a10', h: '#fff6b8', w: '#ffffff', C: '#4ae0ff', R: '#ff4d6d' },
+  dashCrys: { A: '#4af0a8', a: '#1a9a68', h: '#c8ffea', w: '#ffffff' },
+  dashCrysDim: { A: '#4a5a68', a: '#2a3440', h: '#7a8a98', w: '#9aaab8' },
+  grapple: { Y: '#ffd84a', y: '#a86a18', h: '#fff4b0', G: '#4ae0ff' },
+  boost: { C: '#4ae0ff', c: '#1a7ac0', Y: '#ffd84a', w: '#ffffff' },
+  bubbleProj: { A: '#7ae8ff', a: '#2a8ac8', h: '#ffffff', w: '#ffffff', b: '#c8f8ff' },
+  iceShard: { A: '#a8ecff', a: '#4a98d8', h: '#ffffff' },
+  fireball: { R: '#ff5a1a', r: '#b81c0c', Y: '#ffd84a', h: '#fff4a0', w: '#ffffff' },
+  shockwave: { A: '#e8c080', a: '#8a5a30', h: '#fff4c8', Y: '#ffd84a' },
+  // Hats
+  hatSprout: { G: '#5ccf5a', g: '#2a8a3a', h: '#a6f27c' },
+  hatShades: { k: '#141428', h: '#4ae0ff', w: '#ffffff' },
+  hatWizard: { A: '#6a40c8', a: '#3a1c78', h: '#a880ff', Y: '#ffd84a' },
+  hatViking: { A: '#9aa4bc', a: '#5a647a', h: '#e0e8f8', w: '#fff4e0', y: '#c8b090', Y: '#ffd84a' },
+  hatHalo: { Y: '#ffd84a', h: '#fff8c8', w: '#ffffff' },
+  hatCrown: { Y: '#ffd84a', y: '#c87a14', h: '#fff4a8', R: '#ff4d6d', C: '#4ae0ff' },
 };
 
 const SPRITE_ROWS = {
@@ -342,8 +446,8 @@ const SPRITE_ROWS = {
   feather: ['....hh', '..aAAh', '.aAAa.', 'aAAa..', 'Aaa...'],
   stalactite: ['aAAAAAAAAAAAAAAa', '.aAAAAAAAAAAAAa.', '..aAAAAhAAAAAa..', '..aAAAhAAAAAAa..', '...aAAhAAAAAa...', '...aAhAAAAAAa...', '....aAhAAAAa....', '....aAhAAAAa....', '.....aAAAAa.....', '.....aAAAAa.....', '......aAAa......', '......aAAa......', '.......aa.......'],
   bossBody: [
-    '...............aaa......',
-    '..............aAAAa.....',
+    '...............Y.Y......',
+    '..............aYYYa.....',
     '.............aAAAAAa....',
     '............aAAAAwwAa...',
     '............AAAAAwrkAYY.',
@@ -374,10 +478,266 @@ const SPRITE_ROWS = {
   penguin1: ['....hhhh......', '...hAAAAa.....', '..hAAwwkwk....', '..hAAwwkkYY...', '..AAwwwwwYy...', '.AAwwwwwwA....', '.RRRRRwwwAa...', '.AAwwwwwwAa...', '.aAbwwwwwa....', '..aAbbwwa.....', '...aaaaa......', '...YY.YY......'],
   penguinSlide: ['..............', '..............', '..............', '....hhhhhh....', '..hAAwwwwwAhk.', '.hAwwwwwwwwwkY', 'RRRwwwwwwwwAYy', '.aAbbbbbbbAA..', '..aaaaaaaaa...', '..............', '..............', '..............'],
   ball0: ['...aaaaa...', '..aAAAAAa..', '.aAhhAAAAa.', 'aAhAAAAwkAa', 'aAAAAAAkkAa', 'aAAAAAAAAAa', 'aAAAAAAAAAa', '.aAAAAAAAa.', '..aAAAAAa..', '...aaaaa...'],
+  // ---- New Enemies ----
+  shielder0: [
+    '....YYYY......SS',
+    '..aAAAAAAa...SSS',
+    '.aAhhAAAAAa..SYs',
+    '.AhAAAAwkAAa.SYs',
+    '.AAAAAAkkAAa.SSs',
+    '.aAAAAAAAAAa.SSs',
+    '.aaAAAAAAAaa.SSs',
+    '..aaaaaaaaa..sss',
+    '..k..k..k.k...s.',
+    '.k..k..k..k.....',
+  ],
+  shielder1: [
+    '....YYYY......SS',
+    '..aAAAAAAa...SSS',
+    '.aAhhAAAAAa..SYs',
+    '.AhAAAAwkAAa.SYs',
+    '.AAAAAAkkAAa.SSs',
+    '.aAAAAAAAAAa.SSs',
+    '.aaAAAAAAAaa.SSs',
+    '..aaaaaaaaa..sss',
+    '...k..k.k..k..s.',
+    '..k..k...k.k....',
+  ],
+  frostwisp0: [
+    '.....hh.....',
+    '...hhAAhh...',
+    '..hAAAAAAh..',
+    '.hAAbkAbkAh.',
+    '.hAAkkAkkAh.',
+    '.hAAAAAAAAa.',
+    '..aAbbbbAa..',
+    '...aAAAAa...',
+    '..a..aa..a..',
+    '.....a......',
+  ],
+  frostwisp1: [
+    '.....hh.....',
+    '...hhAAhh...',
+    '..hAAAAAAh..',
+    '.hAAbkAbkAh.',
+    '.hAAkkAkkAh.',
+    '.hAAAAAAAAa.',
+    '..aAbbbbAa..',
+    '...aAAaAa...',
+    '...a.aa.a...',
+    '....a..a....',
+  ],
+  hopper0: [
+    '....hRRRRh....',
+    '..hRRhRRhRRh..',
+    '.hRRRRRRRRRRr.',
+    'RRRRhRRRRhRRRr',
+    '.rrrrrrrrrrrr.',
+    '...BBBBBBBB...',
+    '..BBwkBBwkBb..',
+    '..BBkkBBkkBb..',
+    '...bbbbbbbb...',
+    '...bb....bb...',
+  ],
+  hopper1: [
+    '..............',
+    '..hRRRRRRRRh..',
+    '.hRRhRRRRhRRr.',
+    'hRRRRRRRRRRRRr',
+    'rrrrrrrrrrrrrr',
+    '..BBBBBBBBBB..',
+    '..BBwkBBwkBb..',
+    '...bbbbbbbb...',
+    '..bb......bb..',
+    '..............',
+  ],
+  thorner0: [
+    '.....R..R.....',
+    '...GGYGGYGG...',
+    '..GhGGGGGGhG..',
+    '.RGGGGkkGGGGR.',
+    '..GGGkYYkGGG..',
+    '.RGGGGkkGGGGR.',
+    '..GgGGGGGGgG..',
+    '...ggGGGGgg...',
+    '.....gggg.....',
+    '....gggggg....',
+  ],
+  thorner1: [
+    '....RR..RR....',
+    '..RGGYGGYGGR..',
+    '.hGGGGGGGGGGh.',
+    'RGGGGkYYkGGGGR',
+    '.GGGkYYYYkGGG.',
+    'RGGGGkYYkGGGGR',
+    '.gGGGGGGGGGGg.',
+    '..RggGGGGggR..',
+    '....gggggg....',
+    '...gggggggg...',
+  ],
+  magmaroll0: [
+    '....R.Y.R.....',
+    '..aARRYRRAa...',
+    '.aAARAAAAAa...',
+    'aAAARAAwkAAa..',
+    'aAAAYAAkkAAa..',
+    '.aAARAAAAAAa..',
+    '..aAAAAAAAa...',
+    '...aaaaaaa....',
+    '..kk.....kk...',
+  ],
+  magmaroll1: [
+    '....Y.R.Y.....',
+    '..aAYRRYAAa...',
+    '.aAAYAAAAAa...',
+    'aAAARAAwkAAa..',
+    'aAAAYAAkkAAa..',
+    '.aAAYAAAAAAa..',
+    '..aAAAAAAAa...',
+    '...aaaaaaa....',
+    '...kk...kk....',
+  ],
+  // ---- Powerups & Props ----
   pStar: ['.....h.....', '....hYy....', '....hYy....', 'hhhhYYYYyyy', '.hYYYYYYYy.', '..hYkYkYy..', '...YYYYYy..', '..hYYYYYYy.', '..YYy.yYYy.', '.hYy...yYy.', '.yy.....yy.'],
   pShield: ['.hhhhhhhhh.', 'hAAAAwAAAAa', 'hAAAwwwAAAa', 'hAAAAwAAAAa', 'hAAAAAAAAAa', '.hAAAAAAAa.', '.hAAAAAAAa.', '..hAAAAAa..', '...hAAAa...', '....hAa....', '.....a.....'],
   pWings: ['..........hh', '.......hhhAa', '....hhhAAAa.', '..hhAAAAAa..', '.hAAAAAAa...', 'hAAAbAAAAa..', 'hAAbAAAAAAa.', '.abAAbAAAa..', '...abAAAa...', '.....aaa....'],
   pMagnet: ['.SSs...SSs.', '.SSs...SSs.', '.RRr...BBb.', '.RRr...BBb.', '.RRr...BBb.', '.RRr...BBb.', '.RRRr.BBBb.', '..RRRBBBb..', '...rRBBb...', '....rbb....'],
+  pChrono: ['.YYYYYYYYY.', '..yhhCChy..', '...yCCCCy..', '....yCCy...', '.....yy....', '....yCCy...', '...yChCCy..', '..yCCCCCCy.', '.YYYYYYYYY.'],
+  pInferno: ['.....h.....', '....hYh....', '...hYYYh...', '..hRYYYRr..', '.hRRYYYRRr.', '.RRRYYYRRr.', '.RRhYYYRRr.', '..RRRYYRr..', '...RRRRr...', '....rrr....'],
+  pTitan: ['....GGG....', '..GGGGGGG..', '.gGGGGGGGg.', '.ggggggggg.', '..hAAAAAa..', '.hAhAAAAAa.', '.hAAAAAAAa.', '..aAAAAAaa.', '...aAAAaa..', '....aaa....'],
+  relic: [
+    '....hYYh....',
+    '...hYYYYh...',
+    '..hYYCCYYy..',
+    '.hYYCwwCYYy.',
+    'hYYYCCCCYYYy',
+    'hYYYYYYYYYYy',
+    '.yYYYRRYyYy.',
+    '..yYYYYYYy..',
+    '...yYYYYy...',
+    '....yyyy....',
+  ],
+  dashCrys: [
+    '....hh....',
+    '...hwwh...',
+    '..hwAAAh..',
+    '.hwAAAAAa.',
+    'hAAAAAAAAa',
+    'aAAAAAAAAa',
+    '.aAAAAAAa.',
+    '..aAAAAa..',
+    '...aAAa...',
+    '....aa....',
+  ],
+  grapple: [
+    '...hYYYYh...',
+    '..hYYhhYYy..',
+    '.hYYy..yYYy.',
+    '.YYy.GG.yYY.',
+    '.YYy.GG.yYY.',
+    '.yYYy..yYYy.',
+    '..yYYYYYYy..',
+    '...yyyyyy...',
+  ],
+  boost: [
+    '....CCCC....',
+    '..CCwwwwCC..',
+    '.CwC.YY.CwC.',
+    'CwC..YY..CwC',
+    'CwC.YYYY.CwC',
+    'CwC..YY..CwC',
+    '.CwC.YY.CwC.',
+    '..CCwwwwCC..',
+    '....cccc....',
+  ],
+  bubbleProj: [
+    '....hhhh....',
+    '..hhAAAAhh..',
+    '.hAwwAAAAAh.',
+    '.hAwAAAAAAa.',
+    'hAAAAAAAAAAa',
+    'hAAAAAAAAAAa',
+    'hAAAAAAAAAAa',
+    '.aAAAAAAAAa.',
+    '.aAAbbbbAAa.',
+    '..aaAAAAaa..',
+    '....aaaa....',
+  ],
+  iceShard: [
+    '....hh..',
+    '..hhAAh.',
+    'hhAAAAAh',
+    'aAAAAAAa',
+    '..aaAAa.',
+    '....aa..',
+  ],
+  fireball: [
+    '..hYYh..',
+    '.hYYYYR.',
+    'hYYwwYRR',
+    'hYYwwYRR',
+    '.RYYYYRr',
+    '..RRRRr.',
+  ],
+  shockwave: [
+    '.....h......',
+    '....hYh.....',
+    '...hAAAh....',
+    '..hAAAAAa...',
+    '.hAAAYAAAa..',
+    'hAAAAAAAAAa.',
+    'aAAAAAAAAAa.',
+    'aaaaaaaaaaa.',
+  ],
+  // ---- Hats (12x7) ----
+  hatSprout: [
+    '....hh..hh..',
+    '...hGGhhGGh.',
+    '....gGGGGGg.',
+    '.....gGGg...',
+    '......gg....',
+    '......gg....',
+  ],
+  hatShades: [
+    '............',
+    'kkkkkkkkkkkk',
+    'khwkk..khwkk',
+    'khhkk..khhkk',
+    '.kkk....kkk.',
+    '............',
+  ],
+  hatWizard: [
+    '.....hA.....',
+    '....hAAA....',
+    '...hAAYAA...',
+    '..hAAAAAAa..',
+    '.hAAAAAAAAa.',
+    'YYYYYYYYYYYY',
+  ],
+  hatViking: [
+    'w..........w',
+    'ww..hAAh..ww',
+    'ywwhAAAAhwwy',
+    '.yyAAAAAAyy.',
+    '..YYYYYYYY..',
+    '..aAAAAAAa..',
+  ],
+  hatHalo: [
+    '..hYYYYYYh..',
+    '.hYh....hYh.',
+    '..hYYYYYYh..',
+    '............',
+    '............',
+    '............',
+  ],
+  hatCrown: [
+    '.Y...YY...Y.',
+    '.Yh.hYYh.hY.',
+    '.YYhYYYYhYY.',
+    '.YYRYCYRYyY.',
+    '.YYYYYYYYYy.',
+    '.yyyyyyyyyy.',
+  ],
   wingUp: ['aa............', 'aAa...........', 'aAAa..........', '.aAAa.........', '.aAhAa........', '..aAhAa.......', '..aAAhAaa.....', '...aAAAAAAa...', '....aaAAAAAAa.', '......aaaaaaa.'],
   wingMid: ['..............', '..............', '..............', 'aaaa..........', 'aAAAaaa.......', '.aAhhAAAaaa...', '..aaAAhhAAAAa.', '....aaaAAAAAa.', '.......aaaaaa.', '..............'],
   wingDown: ['..............', '..............', '..............', '..............', '.........aaaa.', '......aaAAAAa.', '...aaAAhAAAa..', '.aaAAhAAAaa...', 'aAAhAAaaa.....', 'aaaaa.........'],
@@ -407,11 +767,17 @@ function buildArt() {
   ART.feather = mk('feather', PAL.feather, '#0c0c18');
   ART.boss = buildBossFrames(PAL.boss);
   ART.bossHurt = buildBossFrames(PAL.bossHurt);
+  ART.bossBramble = buildBrambleBoss(PAL.bramble);
+  ART.bossBrambleHurt = buildBrambleBoss(PAL.brambleHurt);
+  ART.bossIgnis = buildIgnisBoss(PAL.ignis);
+  ART.bossIgnisCool = buildIgnisBoss(PAL.ignisCool);
+  ART.bossGlacia = buildGlaciaBoss(PAL.glacia);
+  ART.bossGlaciaHurt = buildGlaciaBoss(PAL.glaciaHurt);
   ART.crusher = [buildCrusher(false), buildCrusher(true)];
   ART.boulder = buildBoulder(14, '#8a7f8e', '#5e5466', '#b8aec0');
   ART.snowball = buildBoulder(14, '#e8f2ff', '#9ab4d8', '#ffffff');
   ART.dawnGem = buildDawnGem();
-  ART.clouds = [buildCloud(34, 12, 1), buildCloud(52, 16, 2), buildCloud(26, 10, 3), buildCloud(64, 18, 4)];
+  ART.clouds = [buildCloud(38, 14, 1), buildCloud(56, 18, 2), buildCloud(30, 12, 3), buildCloud(68, 20, 4)];
   ART.boar = [mk('boar0', PAL.boar, '#1d0f18'), mk('boar1', PAL.boar, '#1d0f18')];
   ART.boarMad = mk('boarMad', PAL.boar, '#1d0f18');
   ART.bomb = [mk('bomb0', PAL.bomb, '#0c0a18'), mk('bomb1', PAL.bomb, '#0c0a18')];
@@ -422,14 +788,60 @@ function buildArt() {
   ART.penguin = [mk('penguin0', PAL.penguin, '#0c0c18'), mk('penguin1', PAL.penguin, '#0c0c18')];
   ART.penguinSlide = mk('penguinSlide', PAL.penguin, '#0c0c18');
   ART.cannonball = mk('ball0', PAL.ball, '#0c0a18');
+  // New enemies
+  ART.shielder = [mk('shielder0', PAL.shielder, '#121428'), mk('shielder1', PAL.shielder, '#121428')];
+  ART.frostwisp = [mk('frostwisp0', PAL.frostwisp, '#10243a'), mk('frostwisp1', PAL.frostwisp, '#10243a')];
+  ART.hopper = [mk('hopper0', PAL.hopper, '#241020'), mk('hopper1', PAL.hopper, '#241020')];
+  ART.thorner = [mk('thorner0', PAL.thorner, '#102010'), mk('thorner1', PAL.thorner, '#102010')];
+  ART.magmaroll = [mk('magmaroll0', PAL.magmaroll, '#18080a'), mk('magmaroll1', PAL.magmaroll, '#18080a')];
+  // Powerups & interactive world items
   ART.power = {
-    star: mk('pStar', PAL.pStar, '#3a2408'), shield: mk('pShield', PAL.pShield, '#0c2a50'),
-    wings: mk('pWings', PAL.pWings, '#2a3a60'), magnet: mk('pMagnet', PAL.pMagnet, '#200c18'),
+    star: mk('pStar', PAL.pStar, '#3a2408'),
+    shield: mk('pShield', PAL.pShield, '#0c2a50'),
+    wings: mk('pWings', PAL.pWings, '#2a3a60'),
+    magnet: mk('pMagnet', PAL.pMagnet, '#200c18'),
+    chrono: mk('pChrono', PAL.pChrono, '#14243a'),
+    inferno: mk('pInferno', PAL.pInferno, '#3a1008'),
+    titan: mk('pTitan', PAL.pTitan, '#2a1608'),
+  };
+  ART.relic = mk('relic', PAL.relic, '#3a2008');
+  ART.dashCrystal = mk('dashCrys', PAL.dashCrys, '#0c3024');
+  ART.dashCrystalDim = mk('dashCrys', PAL.dashCrysDim, '#141820');
+  ART.grappleRing = mk('grapple', PAL.grapple, '#2a1a08');
+  ART.boostRing = mk('boost', PAL.boost, '#0c2440');
+  ART.bubbleProj = mk('bubbleProj', PAL.bubbleProj, '#123a60');
+  ART.iceShard = mk('iceShard', PAL.iceShard, '#102a4a');
+  ART.fireball = mk('fireball', PAL.fireball, '#2a0c08');
+  ART.shockwave = mk('shockwave', PAL.shockwave, '#2a1808');
+  // Cosmetic hats
+  ART.hats = {
+    sprout: mk('hatSprout', PAL.hatSprout, '#122818'),
+    shades: mk('hatShades', PAL.hatShades, null),
+    wizard: mk('hatWizard', PAL.hatWizard, '#180c30'),
+    viking: mk('hatViking', PAL.hatViking, '#1a1828'),
+    halo: mk('hatHalo', PAL.hatHalo, null),
+    crown: mk('hatCrown', PAL.hatCrown, '#3a2008'),
   };
   ART.saw = buildSawFrames(10);
   ART.sawBig = buildSawFrames(14);
   ART.glow = {};
-  for (const [k, col] of Object.entries({ gold: '255,216,74', cyan: '90,230,255', red: '255,90,60', white: '255,255,255', pink: '255,120,180', violet: '180,120,255', green: '122,255,154', orange: '255,140,40' })) ART.glow[k] = buildGlow(32, col);
+  for (const [k, col] of Object.entries({
+    gold: '255,216,74', cyan: '90,230,255', red: '255,90,60', white: '255,255,255',
+    pink: '255,120,180', violet: '180,120,255', green: '122,255,154', orange: '255,140,40',
+    ice: '150,230,255', electric: '255,245,110',
+  })) ART.glow[k] = buildGlow(32, col);
+  ART.lightMask = buildLightMask(64);
+}
+
+// Pre-baked soft radial alpha stamp for zero-allocation dynamic lighting
+function buildLightMask(r) {
+  const c = newCanvas(r * 2, r * 2), g = c.getContext('2d');
+  const gr = g.createRadialGradient(r, r, 0, r, r, r);
+  gr.addColorStop(0, 'rgba(0,0,0,1)');
+  gr.addColorStop(0.55, 'rgba(0,0,0,0.72)');
+  gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, r * 2, r * 2);
+  return c;
 }
 
 // soft round light used with additive blending (bloom on gems, fire, power-ups)
@@ -458,7 +870,7 @@ function buildSawFrames(r) {
     for (let y = 0; y < d; y++) for (let x = 0; x < d; x++) {
       const dx = x + 0.5 - cx, dy = y + 0.5 - cy, dist = Math.hypot(dx, dy);
       const a = Math.atan2(dy, dx) + rot;
-      const tooth = ((a / (Math.PI * 2)) * 12 % 1 + 1) % 1;            // sawtooth profile
+      const tooth = ((a / (Math.PI * 2)) * 12 % 1 + 1) % 1;
       const edge = r - 2 + tooth * 3;
       let col = null;
       if (dist <= edge) {
@@ -476,7 +888,7 @@ function buildSawFrames(r) {
   return frames;
 }
 
-// Boss frames: far wing (dark) + body + near wing, 40x30 canvas
+// Boss 4: Stormbeak Emperor (42x32)
 function buildBossFrames(pal) {
   const S = SPRITE_ROWS;
   const farPal = { ...pal, A: pal.a, h: pal.A, a: '#0c0c18' };
@@ -501,6 +913,125 @@ function buildBossFrames(pal) {
   return out;
 }
 
+// Boss 1: King Bramblehorn — armored mossy giant boar chieftain (34x26)
+function buildBrambleBoss(pal) {
+  const mk = (mad, legs) => {
+    const rows = [
+      '..............Y..Y..Y.............',
+      '.............YYYYYYYYy............',
+      '........gGGggAAAAAAAAgGGg.........',
+      '......gGGGGGGAAAAAAAAAGGGg........',
+      '....aAAAGGGhhAAAAAAAAAAGAAa.......',
+      '...aAAAAhhhAAAAAAAAAAAAAwkAa......',
+      '..aAAAAhhAAAAAAAAAAAAAAA' + (mad ? 'rk' : 'wk') + 'AAa.....',
+      '.aAAAAAAAAAAAAAAAAAAAAAAkkAAa..ww.',
+      'aAAAAAAAAAAAAAAAAAAAAAAAAAAaAAwww.',
+      'aAAhAAAAAAAAAAAAAAAAAAAAAAAAAwwww.',
+      'aAAhAAAAAAAAAAAAAAAAAAAAAAAAAaaww.',
+      'aAAAAAAAAAAAAAAAAAAAAAAAAAAAAaa...',
+      '.aAAAAAAAAAAAAAAAAAAAAAAAAAAaa....',
+      '..aaAAAAAAAAAAAAAAAAAAAAAAaaa.....',
+      '....aaaaaaaaaaaaaaaaaaaaaa........',
+      legs === 0 ? '....kkk....kkk......kkk...kkk.....' : '.....kkk..kkk........kkk.kkk......',
+      legs === 0 ? '...kkk......kkk....kkk.....kkk....' : '.....kkk..kkk........kkk.kkk......',
+    ];
+    return makeSprite(rows, pal, '#140c0a', 'bramble');
+  };
+  return {
+    walk0: mk(false, 0),
+    walk1: mk(false, 1),
+    charge: mk(true, 0),
+    stun: makeSprite([
+      '..............Y..Y..Y.............',
+      '.............YYYYYYYYy............',
+      '........gGGggAAAAAAAAgGGg.........',
+      '......gGGGGGGAAAAAAAAAGGGg........',
+      '....aAAAGGGhhAAAAAAAAAAGAAa.......',
+      '...aAAAAhhhAAAAAAAAAAAAAkkAa......',
+      '..aAAAAhhAAAAAAAAAAAAAAAkkAAa.....',
+      '.aAAAAAAAAAAAAAAAAAAAAAAkkAAa..ww.',
+      'aAAAAAAAAAAAAAAAAAAAAAAAAAAaAAwww.',
+      'aAAhAAAAAAAAAAAAAAAAAAAAAAAAAwwww.',
+      'aAAhAAAAAAAAAAAAAAAAAAAAAAAAAaaww.',
+      'aAAAAAAAAAAAAAAAAAAAAAAAAAAAAaa...',
+      '.aAAAAAAAAAAAAAAAAAAAAAAAAAAaa....',
+      '..aaAAAAAAAAAAAAAAAAAAAAAAaaa.....',
+      '....aaaaaaaaaaaaaaaaaaaaaa........',
+      '....kkk....kkk......kkk...kkk.....',
+      '....kkk....kkk......kkk...kkk.....',
+    ], pal, '#140c0a', 'brambleStun'),
+  };
+}
+
+// Boss 2: Ignis Rex — molten magma wyrm/salamander (34x24)
+function buildIgnisBoss(pal) {
+  const mk = (mouthOpen, crestShift) => {
+    const c1 = crestShift ? '..Y..Y..Y..' : '.Y..Y..Y...';
+    const rows = [
+      '..........' + c1 + '.............',
+      '.........yYYYYYYYYYy..............',
+      '.......aAAAAAAAAAAAAAa............',
+      '.....aAAOOhAAAAAAAOOhAAa..........',
+      '....aAAOOhAAAAAAAAAOhAAAa.........',
+      '...aAAAhhAAAAAAAAAAAwkAAAa........',
+      '..aAAAhhAAAAAAAAAAAAkkAAAAa.......',
+      '.aAAAAAAAAAAAAAAAAAAAAAAAAAa......',
+      'aAAYYAAAAAAAAAAAAAAAAA' + (mouthOpen ? 'kkkkkk' : 'AAAAAA') + 'a.....',
+      'aAYYYAAAAAAAAAAAAAAAAA' + (mouthOpen ? 'kYYYYk' : 'aAAAAA') + 'a.....',
+      '.aAYYAAAAAAAAAAAAAAAAA' + (mouthOpen ? 'kkkkkk' : 'AAAAAA') + 'a.....',
+      '..aAAAAAAAAAAAAAAAAAAAAAAAAa......',
+      '...aAAOOAAAAAAAAAAAAOOAAAAa.......',
+      '....aaOOaaaaaaaaaaaaOOaaaa........',
+      '.....aAAa..........aAAa...........',
+      '....aAAaa..........aAAaa..........',
+    ];
+    return makeSprite(rows, pal, '#18080a', 'ignis');
+  };
+  return { idle0: mk(false, false), idle1: mk(false, true), roar: mk(true, true) };
+}
+
+// Boss 3: Glacia the Frost Owl — regal giant crystal owl (42x32)
+function buildGlaciaBoss(pal) {
+  const bodyRows = [
+    '.........C..CC..C.......',
+    '........hCCCCCCCCa......',
+    '.......hAAAAAAAAAAa.....',
+    '......hAAhhAAAAhhAAa....',
+    '.....hAAAwkAAAAwkAAa....',
+    '.....hAAAccYYYYccAAa....',
+    '.....hAAAAAYYYYAAAAa....',
+    '....aAAAAhAAAAAAhAAAa...',
+    '...aAAhhAAAAAAAAAAhhAa..',
+    '...aAAhAAACCCCCAAAhAAa..',
+    '...aAAAAAACCCCCAAAAAAa..',
+    '....aAAAAhAAAAAhAAAAa...',
+    '.....aAAAAAAAAAAAAAa....',
+    '......aaAAAAAAAAAaa.....',
+    '........YY....YY........',
+    '.......YYY....YYY.......',
+  ];
+  const S = SPRITE_ROWS;
+  const farPal = { ...pal, A: pal.a, h: pal.A, a: '#1c3860' };
+  const body = makeSprite(bodyRows, pal, '#102038', 'glaciaBody');
+  const stunBody = makeSprite(bodyRows, { ...pal, w: pal.k, C: '#88b4dc' }, '#102038', 'glaciaStun');
+  const wings = { up: S.wingUp, mid: S.wingMid, down: S.wingDown };
+  const out = {};
+  for (const k in wings) {
+    const near = makeSprite(wings[k], pal, '#102038', 'gWing');
+    const far = makeSprite(wings[k], farPal, '#102038', 'gWingFar');
+    const build = (b) => {
+      const c = newCanvas(44, 34); const g = c.getContext('2d');
+      g.drawImage(far.c, 22, 6 + (k === 'up' ? -2 : 0));
+      g.drawImage(b.c, 9, 10);
+      g.drawImage(near.c, 2, 8 + (k === 'up' ? -4 : 0));
+      return wrapSprite(c);
+    };
+    out[k] = build(body);
+    if (k === 'down') out.stun = build(stunBody);
+  }
+  return out;
+}
+
 function buildCrusher(angry) {
   const c = newCanvas(34, 34); const g = c.getContext('2d');
   const R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x + 1, y + 1, w, h); };
@@ -510,14 +1041,9 @@ function buildCrusher(angry) {
   R(1, 1, 2, 30, '#958eaa');
   R(29, 3, 2, 28, '#5a536c');
   R(3, 29, 28, 2, '#5a536c');
-  // bricks
   g.fillStyle = '#5a536c';
   for (const [x, y, w] of [[6, 8, 7], [20, 6, 6], [4, 22, 6], [22, 24, 6]]) g.fillRect(x + 1, y + 1, w, 1);
-  // spikes on the bottom
-  for (let i = 0; i < 4; i++) {
-    R(3 + i * 7, 31, 6, 1, '#cfd6e4');
-  }
-  // face
+  for (let i = 0; i < 4; i++) R(3 + i * 7, 31, 6, 1, '#cfd6e4');
   if (angry) {
     R(6, 9, 7, 2, '#2a2438'); R(19, 9, 7, 2, '#2a2438');
     R(7, 11, 5, 5, '#ffffff'); R(20, 11, 5, 5, '#ffffff');
@@ -548,7 +1074,6 @@ function buildBoulder(r, base, dark, light) {
       else if (dx + dy < -r * 0.6) col = light;
       g.fillStyle = col; g.fillRect(x + 1, y + 1, 1, 1);
     }
-    // rotating cracks
     const ang = (f / 8) * Math.PI * 2;
     g.fillStyle = dark;
     for (const off of [0, 2.1, 4.2]) {
@@ -575,15 +1100,22 @@ function buildCloud(w, h, seed) {
   const c = newCanvas(w, h); const g = c.getContext('2d');
   const rng = mulberry32(seed * 97);
   const puffs = [];
-  for (let i = 0; i < 5; i++) puffs.push({ x: 6 + rng() * (w - 12), y: h * 0.55 + rng() * h * 0.2, r: h * (0.3 + rng() * 0.25) });
+  for (let i = 0; i < 7; i++) puffs.push({ x: 6 + rng() * (w - 12), y: h * 0.52 + rng() * h * 0.22, r: h * (0.28 + rng() * 0.26) });
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    let inside = false, top = false;
+    let inside = false, top = false, mid = false;
     for (const p of puffs) {
       const dx = x - p.x, dy = y - p.y;
-      if (dx * dx + dy * dy <= p.r * p.r) { inside = true; if (dy < -p.r * 0.35) top = true; }
+      if (dx * dx + dy * dy <= p.r * p.r) {
+        inside = true;
+        if (dy < -p.r * 0.35 && dx < p.r * 0.25) top = true;
+        else if (dy < p.r * 0.2) mid = true;
+      }
     }
     if (y > h - 3) inside = inside && x > 3 && x < w - 3;
-    if (inside) { g.fillStyle = top ? '#ffffff' : (y > h * 0.7 ? '#c8d8f0' : '#eef4ff'); g.fillRect(x, y, 1, 1); }
+    if (inside) {
+      g.fillStyle = top ? '#ffffff' : mid ? '#f0f5ff' : (y > h * 0.72 ? '#b8cce8' : '#dce8fa');
+      g.fillRect(x, y, 1, 1);
+    }
   }
   return c;
 }

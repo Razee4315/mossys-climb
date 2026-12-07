@@ -23,26 +23,27 @@
   </tr>
 </table>
 
-## What's up the mountain
+## What's up the mountain (v2.0.0)
 
-- **10 levels**, from a sleepy meadow through a runaway sawmill and a cloud garden to a storm-wrapped summit, with a **3-phase boss** at the top.
-- **7 climbers**, each with a power: Mossy grips walls, Pip double-jumps, Ember dashes, Bruno slams, Luna glides on her ears and Quill spin-rolls through anything. The seventh is a secret.
-- **Power-up orbs:** a Super Star (unstoppable), a Bubble Shield, Sky Wings and a Gem Magnet.
-- **Foes with personality:** charging boars, bomb beetles you can kick, shy ghosts, lava leapers, belly-sliding penguins and grumble clouds that call down lightning.
-- **Things that don't play fair:** a goal flag that runs away, a beetle parade, a giant saw that chases you, a cloud bridge that melts under your feet, spikes that pop up at the finish, a boulder chase, rising lava and the lights going out.
-- **3 stars per level:** finish it, grab every gem, and beat the par time.
-- **No engine, no libraries, no image files.** Every sprite, tune and sound effect is generated in code.
-- **Every level is proven beatable** by a bot that searches every possible move.
+- **14 levels across 12 painterly biomes**, from Mossy Meadow and Whisperwood to Bramblehorn's Hollow, Crystal Sanctum, Ignis Crucible, Frostqueen's Spire, Cloud Garden, and Stormbeak's Roost — with **4 multi-phase Boss fights**!
+- **10 playable climbers**, EVERY one with a unique active power + universal Crouch-Slide & **Super Fever Burst**:
+  - **Mossy** (Tongue Grapple + Wall Grip), **Pip** (Double Jump + Gale Gust), **Ember** (8-Way Flame Dash that resets on KO), **Bruno** (5 Hearts + Seismic Slam & Shockwaves), **Luna** (Ear Glide + Moon Phase Blink), **Coral** (Bubble Cannon that traps foes as bouncy platforms), **Quill** (Turbo Spin-Roll + Wall Ricochet), **Zap** (Chain Lightning Arc), **Nyx** (Phantom Swoop + Night Vision), and **Golden Mossy** (Legendary hybrid).
+- **7 Power-up Orbs:** Super Star, Bubble Shield, Sky Wings, Gem Magnet, **Time Crystal** (slow-mo!), **Inferno Orb** (orbiting fireballs!), and **Titan Acorn** (grow giant!).
+- **20 enemy types + 4 Multi-Phase Bosses:** King Bramblehorn, Ignis Rex, Glacia the Frost Monarch, and Stormbeak Emperor — plus a **Boss Rush** mode!
+- **Bonuses & Replayability:** Hidden **Golden Relics** (1 per level), **Campfire Gem Shop** (6 equippable Charms & 6 Cosmetic Hats), **12 Trophies**, Combo Style Rank meter, Dash Crystals, Grapple Rings & Boost Rings!
+- **Painterly pixel-art backgrounds & 60 FPS optimization:** Non-geometric dithered mountains, organic foliage, swaying grass, pre-baked lighting masks, zero-GC pooled particles, and **77 layered SFX + 18 dynamic music tracks**.
+- **No engine, no libraries, no image files.** Everything is generated procedurally in code.
 
 ## Controls
 
 | | Keyboard | Phone |
 |---|---|---|
-| Move | Arrows / WASD | ◀ ▶ on the left (slide between them) |
-| Jump (hold = higher) | Space / Z | Tap anywhere on the right |
-| Crouch / drop through planks | Down (+ Jump) | Slide your left thumb down (+ jump) |
-| Dash / Slam / Roll (Ember, Bruno, Quill) | X / Shift | DASH / SLAM / ROLL button |
-| Pause | Esc / P | ❚❚ or the Back button |
+| Move | Arrows / WASD | Dynamic ◀ ▶ zone on the left (slide seamlessly) |
+| Jump (hold = higher) | Space / Z | Tap lower-right ▲ zone |
+| Crouch-Slide / Drop through planks | Down (+ Jump) | ▼ button or slide left thumb down (+ ▲) |
+| Active Climber Power | X / Shift / J | Power button (shows exact power & cooldown ring) |
+| Super Fever Burst | E / Q / V | Glowing SUPER button when charged |
+| Retry / Pause | R / Esc / P | Top-right ↺ / ❚❚ or Android Back button |
 
 Gamepads work too. Progress saves automatically.
 

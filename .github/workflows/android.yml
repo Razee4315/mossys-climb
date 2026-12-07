@@ -196,7 +196,7 @@ jobs:
           body: |
             ## Mossy's Climb v${{ env.VERSION }}
 
-            A pixel-art platformer about climbing a very tall mountain: 8 levels, 5 climbers and a storm-crow boss at the summit.
+            A massive pixel-art platformer adventure: **14 hand-crafted levels across 12 painterly biomes**, **10 playable climbers** with unique active powers & Super Fever bursts, **4 multi-phase Boss fights** (King Bramblehorn, Ignis Rex, Glacia & Stormbeak Emperor), **7 power-up orbs**, **Campfire Gem Shop** (Charms & Hats), **Boss Rush mode**, **12 Trophies**, and silky-smooth **60 FPS** mobile touch controls!
 
             ### Install on Android
             1. Download **`Mossys-Climb-v${{ env.VERSION }}.apk`** below on your phone (Android 7.0 or newer, 64-bit).

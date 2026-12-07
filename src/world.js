@@ -1,13 +1,14 @@
 // =====================================================================
-//  WORLD — level loading, collision, hazards, props, events, camera
+//  WORLD — level loading, collision, interactive props, events, camera,
+//  pooled particles (zero-GC swap-remove) & boss arena controller
 // =====================================================================
 const T = { EMPTY: 0, SOLID: 1, ONEWAY: 2, SPIKE_U: 3, SPIKE_D: 4, SPIKE_L: 5, SPIKE_R: 6, ICE: 7, LAVA: 8, COLLAPSE: 9, CONV_L: 10, CONV_R: 11, BEAT: 12, CLOUD: 13 };
 const SPIKE_BOX = { 3: [1, 8, 14, 8], 4: [1, 0, 14, 8], 5: [8, 1, 8, 14], 6: [0, 1, 8, 14] };
 const ENEMY_CHARS = { B: 'beetle', N: 'spiny', Y: 'bat', Q: 'plant', W: 'wasp', U: 'waspV', G: 'slime', M: 'mimic', D: 'boss', A: 'boar', '{': 'bomb', ';': 'ghost', ',': 'leaper', '`': 'cloudy', _: 'penguin' };
-const POWER_CHARS = { '@': 'star', '&': 'shield', '"': 'wings', $: 'magnet' };
+const POWER_CHARS = { '@': 'star', '&': 'shield', '"': 'wings', $: 'magnet', '0': 'chrono', '/': 'inferno', '}': 'titan' };
 
 let level = null;          // current level runtime
-const fx = { particles: [], texts: [], weather: [], banners: [], shake: 0, hitstop: 0, flash: 0, flashCol: '#ffffff' };
+const fx = { particles: [], _pool: [], texts: [], weather: [], banners: [], shake: 0, hitstop: 0, flash: 0, flashCol: '#ffffff', arcs: [] };
 const cam = { x: 0, y: 0, look: 0, lock: null, shakeX: 0, shakeY: 0, lookDown: 0 };
 
 // ---------------------------------------------------------------------
@@ -24,6 +25,7 @@ function parseLevel(idx) {
     crumbles: [], collapses: [], secrets: [], stals: [], crushers: [], enemySpawns: [], markers: {}, triggers: {},
     stops: new Set(), events: [], lava: null, lavaTiles: [], gates: [],
     saws: [], firebars: [], cannons: [], beats: [], puffs: [], drafts: new Set(), draftCells: [], conveyors: [], powerups: [],
+    relic: null, crystals: [], rings: [], boosts: [], bubbles: [], foliage: [],
   };
   let signI = 0, gemI = 0;
   const collapseCells = [], secretCells = [];
@@ -50,6 +52,7 @@ function parseLevel(idx) {
         case 'S': L.checkpoints.push({ x: px, y: py, active: false, idx: L.checkpoints.length }); break;
         case 'F': L.finish = { x: px, y: py, hops: 0, hop: null }; break;
         case '*': L.gems.push({ id: gemI++, x: px + 2, y: py + 3, got: false, bob: tx * 0.7 }); break;
+        case '-': L.relic = { x: px + 2, y: py + 2, got: false }; break;
         case '+': L.hearts.push({ x: px + 3, y: py + 4, got: false }); break;
         case '?': L.signs.push({ x: px, y: py }); break;
         case 'T': L.springs.push({ x: px, y: py, t: 0 }); break;
@@ -70,9 +73,10 @@ function parseLevel(idx) {
           if (POWER_CHARS[ch]) {
             L.powerups.push({ kind: POWER_CHARS[ch], x: px + 2, y: py + 2, got: false, bob: tx * 0.9 });
           } else if (ENEMY_CHARS[ch]) {
-            const sp = { type: ENEMY_CHARS[ch], tx, ty };
-            if (ch === ',') { set(T.LAVA); L.lavaTiles.push({ tx, ty }); } // leapers live in lava
-            if (ch === 'M') { sp.gemId = gemI++; L.gems.push({ id: sp.gemId, mimic: true, got: false }); } // mimics hold a gem
+            const type = ch === 'D' && def.bossType ? def.bossType : ENEMY_CHARS[ch];
+            const sp = { type, tx, ty };
+            if (ch === ',') { set(T.LAVA); L.lavaTiles.push({ tx, ty }); }
+            if (ch === 'M') { sp.gemId = gemI++; L.gems.push({ id: sp.gemId, mimic: true, got: false }); }
             L.enemySpawns.push(sp);
           } else if (ch >= '1' && ch <= '9') {
             (L.triggers[ch] = L.triggers[ch] || []).push({ x: px, y: py, w: TS, h: TS });
@@ -87,13 +91,20 @@ function parseLevel(idx) {
     L.rows.push(art);
   }
   if (!L.spawn) throw new Error(`Level ${idx + 1} has no P`);
+
+  // Structured extras (new enemies, crystals, grapple rings, boost rings, relic)
+  if (def.relic && !L.relic) L.relic = { x: def.relic[0] * TS + 2, y: def.relic[1] * TS + 2, got: false };
+  if (def.crystals) for (const [tx, ty] of def.crystals) L.crystals.push({ x: tx * TS + 2, y: ty * TS + 2, cd: 0, bob: tx * 0.8 });
+  if (def.rings) for (const [tx, ty] of def.rings) L.rings.push({ x: tx * TS + 8, y: ty * TS + 8, cd: 0 });
+  if (def.boosts) for (const [tx, ty, vx, vy] of def.boosts) L.boosts.push({ x: tx * TS + 8, y: ty * TS + 8, vx: vx || 240, vy: vy != null ? vy : -260, cd: 0 });
+  if (def.extraEnemies) for (const e of def.extraEnemies) L.enemySpawns.push({ type: e.type, tx: e.tx, ty: e.ty });
+  if (def.extraPowerups) for (const o of def.extraPowerups) L.powerups.push({ kind: o.kind, x: o.tx * TS + 2, y: o.ty * TS + 2, got: false, bob: o.tx * 0.9 });
+
   L.signs.sort((a, b) => (def.vertical ? b.y - a.y || a.x - b.x : a.x - b.x || a.y - b.y));
   L.signs.forEach((s) => (s.text = (def.signs || [])[signI++] || '...'));
   L.gemTotal = gemI;
   L.grid0 = L.grid.slice();
-  // moving platform travel ranges
   L.platforms = L.platforms.map((p) => buildPlatform(L, p));
-  // group collapse & secret cells into connected sets
   L.collapses = groupCells(collapseCells).map((cells) => ({ cells, state: 'idle', t: 0 }));
   L.secrets = groupCells(secretCells).map((cells) => ({ cells, alpha: 1, found: false, ...cellBounds(cells) }));
   L.crushers = L.crushers.map(({ tx, ty }) => ({ x: tx * TS, y: ty * TS, y0: ty * TS, w: 32, h: 32, state: 'idle', t: 0, vy: 0 }));
@@ -142,14 +153,14 @@ function buildPlatform(L, { tx, ty, axis }) {
 }
 
 const _bgCache = {};
-// Build everything needed to play a level (art included)
 function startLevel(idx) {
   level = parseLevel(idx);
   const L = level;
   const art = buildLevelArt(L);
-  L.art = art.canvas; L.lights = art.lights;
+  L.art = art.canvas; L.lights = art.lights || []; L.foliage = art.foliage || [];
+  for (const f of L.foliage) { f.bend = 0; f.bendV = 0; }
   L.props = buildThemeProps(L.theme);
-  L.bg = _bgCache[L.theme] || (_bgCache[L.theme] = buildBackground(L.theme)); // parallax art is the same every visit
+  L.bg = _bgCache[L.theme] || (_bgCache[L.theme] = buildBackground(L.theme));
   for (const c of L.collapses) c.tiles = c.cells.map(([x, y]) => buildTileCanvas(L, x, y, true));
   L.wallPattern = ctx.createPattern(buildWallTile(L.theme), 'repeat');
   for (const s of L.secrets) {
@@ -164,11 +175,11 @@ function startLevel(idx) {
   L.weather0 = { ...L.weather };
   L.rocks = []; L.boulders = []; L.popSpikes = [];
   L.bannerSeen = {};
+  if (L.relic && Save.data.relics && Save.data.relics[idx]) L.relic.alreadyFound = true;
   resetDynamic(true);
   return L;
 }
 
-// y of the first floor surface at or below world point (x, y)
 function groundYAt(x, y) {
   const tx = Math.floor(x / TS);
   for (let ty = Math.max(0, Math.floor(y / TS)); ty < level.h; ty++) { const t = tileAt(tx, ty); if (isSolidT(t) || t === T.ONEWAY) return ty * TS; }
@@ -181,7 +192,6 @@ function tileAt(tx, ty) {
   return level.grid[ty * level.w + tx];
 }
 
-// Is the rectangle overlapping any solid (tiles + dynamic solids)?
 function solidRect(x, y, w, h, ignore) {
   const tx0 = Math.floor(x / TS), tx1 = Math.floor((x + w - 1) / TS);
   const ty0 = Math.floor(y / TS), ty1 = Math.floor((y + h - 1) / TS);
@@ -192,18 +202,20 @@ function solidRect(x, y, w, h, ignore) {
   return false;
 }
 
-// Is there a one-way surface exactly under the rect's bottom edge?
 function onewayUnder(x, y, w, h) {
   const bottom = y + h;
   if (bottom % TS === 0) {
     const ty = bottom / TS;
-    for (let tx = Math.floor(x / TS); tx <= Math.floor((x + w - 1) / TS); tx++) { const t = tileAt(tx, ty); if (t === T.ONEWAY) return { kind: 'oneway' }; if (t === T.CLOUD) return { kind: 'cloud', tx, ty }; }
+    for (let tx = Math.floor(x / TS); tx <= Math.floor((x + w - 1) / TS); tx++) {
+      const t = tileAt(tx, ty);
+      if (t === T.ONEWAY) return { kind: 'oneway' };
+      if (t === T.CLOUD) return { kind: 'cloud', tx, ty };
+    }
   }
   for (const p of level.platforms) if (p.y === bottom && x + w > p.x && x < p.x + p.w) return { kind: 'platform', plat: p };
   return null;
 }
 
-// Generic integer mover with sub-pixel remainders. Returns true when blocked.
 function moveX(e, amt) {
   e.remX += amt;
   let move = Math.round(e.remX);
@@ -229,7 +241,6 @@ function moveY(e, amt, oneway = true) {
 }
 function groundUnder(e) {
   if (solidRect(e.x, e.y + 1, e.w, e.h)) {
-    // what are we standing on?
     const ty = Math.floor((e.y + e.h) / TS);
     let kind = 'solid';
     for (let tx = Math.floor(e.x / TS); tx <= Math.floor((e.x + e.w - 1) / TS); tx++) {
@@ -247,7 +258,6 @@ function groundUnder(e) {
   return null;
 }
 
-// Hazard tile overlap: returns 'spike' | 'lava' | null
 function hazardAt(x, y, w, h) {
   const tx0 = Math.floor(x / TS), tx1 = Math.floor((x + w - 1) / TS);
   const ty0 = Math.floor(y / TS), ty1 = Math.floor((y + h - 1) / TS);
@@ -275,13 +285,16 @@ function resetDynamic(first = false) {
   for (const k of L.crushers) { k.y = k.y0; k.state = 'idle'; k.t = 0; k.vy = 0; }
   for (const s of L.stals) { s.x = s.x0; s.y = s.y0; s.state = 'idle'; s.t = 0; s.vy = 0; }
   for (const g of L.gates) g.closed = false;
-  L.rocks = []; L.boulders = []; L.popSpikes = []; L.projectiles = []; L.blasts = [];
+  for (const cr of L.crystals) cr.cd = 0;
+  for (const r of L.rings) r.cd = 0;
+  for (const b of L.boosts) b.cd = 0;
+  L.rocks = []; L.boulders = []; L.popSpikes = []; L.projectiles = []; L.blasts = []; L.bubbles = [];
+  fx.arcs = [];
   resetHazards(L);
   L.weather = { ...L.weather0, gust: null, bolts: [] };
   L.darkTarget = THEMES[L.theme].darkness;
   cam.lock = null; L.arena = null;
   for (const e of L.events) if (!e.persist) e.fired = false;
-  // rising lava: restore (and resume if the checkpoint was taken mid-chase)
   const rise = L.events.find((e) => e.type === 'rise');
   if (rise) {
     const startY = L.h * TS + 8;
@@ -292,11 +305,12 @@ function resetDynamic(first = false) {
       L.lava.pause = 1.6;
     }
   } else L.lava = null;
+  if (Sound.Music.setTempoScale) Sound.Music.setTempoScale(1);
   spawnEnemies();
 }
 
 // ---------------------------------------------------------------------
-//  Dynamic props
+//  Dynamic props & Interactive World Bonuses
 // ---------------------------------------------------------------------
 function updatePlatforms(dt) {
   for (const p of level.platforms) {
@@ -315,6 +329,85 @@ function updatePlatforms(dt) {
       if (p.y >= p.max) { p.y = p.max; p.dir = -1; p.pause = 0.5; }
     }
     p.dx = p.x - ox; p.dy = p.y - oy;
+  }
+}
+
+function updateWorldExtras(dt) {
+  const p = player, L = level;
+  // Dash crystals: refresh all air skills & grant mini-hop
+  for (const c of L.crystals) {
+    if (c.cd > 0) { c.cd = Math.max(0, c.cd - dt); continue; }
+    if (!p.dead && p.poof <= 0 && rectHit(p.x - 2, p.y - 2, p.w + 4, p.h + 4, c.x, c.y, 12, 12)) {
+      c.cd = 2.6;
+      p.canDouble = true; p.canDash = true; p.dashCd = 0; p.abilCd = 0; p.rollCd = 0;
+      if (p.vy > -110) p.vy = -175;
+      p.sx = 0.8; p.sy = 1.25;
+      Sound.sfx('dashCrystal'); fx.hitstop = Math.max(fx.hitstop, 0.03);
+      burst(c.x + 6, c.y + 6, '#4af0a8', 12, 70);
+      floatText(c.x + 6, c.y - 6, 'REFRESH!', '#7affca');
+      if (typeof addSuper === 'function') addSuper(6);
+    }
+  }
+  // Boost rings: exhilarating launch!
+  for (const b of L.boosts) {
+    if (b.cd > 0) { b.cd = Math.max(0, b.cd - dt); continue; }
+    if (!p.dead && p.poof <= 0 && Math.hypot(p.x + p.w / 2 - b.x, p.y + p.h / 2 - b.y) < 15) {
+      b.cd = 0.65;
+      p.vx = b.vx; p.vy = b.vy; p.onGround = false; p.varJump = false; p.springLock = 0.35;
+      p.canDouble = true; p.canDash = true; p.sx = 1.35; p.sy = 0.72;
+      Sound.sfx('boostRing'); addShake(2.5);
+      burst(b.x, b.y, '#4ae0ff', 16, 95);
+      if (typeof addSuper === 'function') addSuper(8);
+    }
+  }
+  for (const r of L.rings) if (r.cd > 0) r.cd = Math.max(0, r.cd - dt);
+
+  // Coral's floating magic bubbles (trap enemies & act as bouncy stepping stones!)
+  for (let i = L.bubbles.length - 1; i >= 0; i--) {
+    const b = L.bubbles[i];
+    b.t += dt;
+    b.x += b.vx * dt;
+    b.vx *= Math.pow(0.18, dt);
+    b.y += b.vy * dt + Math.sin(b.t * 4.5) * 8 * dt;
+    if (solidRect(b.x - 5, b.y - 5, 10, 10)) { b.vx = -b.vx * 0.4; }
+    // Trap regular enemies inside the bubble!
+    if (!b.trapped) {
+      for (const e of enemies) {
+        if (!e.alive || e.dropIn > 0 || e.isBoss || e.type === 'boss' || e.type === 'mimic') continue;
+        if (rectHit(b.x - 7, b.y - 7, 14, 14, e.x, e.y, e.w, e.h)) {
+          b.trapped = e.type;
+          e.alive = false; enemies.splice(enemies.indexOf(e), 1);
+          level.kills++; stats.kills++;
+          Sound.sfx('bubble'); burst(b.x, b.y, '#7ae8ff', 10, 50);
+          if (typeof addSuper === 'function') addSuper(12);
+          break;
+        }
+      }
+    }
+    // Player bounces off top of bubble like a sky spring!
+    if (!p.dead && p.poof <= 0 && b.t > 0.14 && p.vy >= 0 && rectHit(p.x, p.y, p.w, p.h, b.x - 8, b.y - 8, 16, 12)) {
+      bouncePlayer(true); p.vy = -345;
+      Sound.sfx('bubble'); burst(b.x, b.y, '#b8f6ff', 12, 65);
+      floatText(b.x, b.y - 10, b.trapped ? 'POP!' : 'BOING!', '#7ae8ff');
+      L.bubbles.splice(i, 1);
+      continue;
+    }
+    if (b.t > b.maxT) { burst(b.x, b.y, '#b8f6ff', 6, 35); L.bubbles.splice(i, 1); }
+  }
+
+  // Swaying interactive foliage
+  if (L.foliage.length) {
+    const px = p.x + p.w / 2, py = p.y + p.h;
+    const pvx = p.vx;
+    for (const f of L.foliage) {
+      if (Math.abs(f.x - px) < 14 && Math.abs(f.y - py) < 14 && Math.abs(pvx) > 15) {
+        f.bendV += clamp(pvx * 0.08, -14, 14) * dt * 18;
+      }
+      const rest = Math.sin(L.time * 2.2 + f.x * 0.08) * 0.7;
+      f.bendV += (rest - f.bend) * 26 * dt;
+      f.bendV *= Math.pow(0.05, dt);
+      f.bend = clamp(f.bend + f.bendV * dt, -3.5, 3.5);
+    }
   }
 }
 
@@ -369,7 +462,6 @@ function updateCrushers(dt) {
     const px = player.x + player.w / 2;
     if (k.state === 'idle') {
       if (!player.dead && px > k.x - 6 && px < k.x + k.w + 6 && player.y > k.y && player.y < k.y + 13 * TS) {
-        // only slam if nothing solid is between the crusher and the player
         let clear = true;
         for (let y = k.y + k.h; y < player.y; y += TS) if (solidRect(k.x + 4, y, k.w - 8, 4, k)) { clear = false; break; }
         if (clear) { k.state = 'warn'; k.t = 0.4; Sound.sfx('warn'); }
@@ -419,7 +511,6 @@ function updateStals(dt) {
   }
 }
 
-// falling rocks (events), debris from collapses, boulders
 function spawnRock(x, y, delay = 0.6) {
   level.rocks.push({ kind: 'rock', x: x - 6, y, w: 12, h: 10, vx: 0, vy: 0, warn: delay, life: 6 });
 }
@@ -489,7 +580,7 @@ function updateLava(dt) {
   lv.y = Math.max(lv.stopY, lv.y - sp * dt);
   if (Math.random() < 0.3) addParticle(cam.x + rand(0, VW), lv.y - 2, { vy: rand(-60, -20), vx: rand(-10, 10), col: pick(['#ff7a1a', '#ffd25a']), life: 0.8, g: 40 });
   if (!player.dead && player.y + player.h > lv.y + 4) killPlayer('lava');
-  for (const e of enemies) if (e.alive && e.y + e.h > lv.y + 4) killEnemy(e, 'lava');
+  for (const e of enemies) if (e.alive && !e.isBoss && e.y + e.h > lv.y + 4) killEnemy(e, 'lava');
 }
 
 // ---------------------------------------------------------------------
@@ -516,7 +607,6 @@ function updateWeather(dt) {
     W.boltT -= dt;
     if (W.lightning && W.boltT <= 0 && !player.dead) {
       W.boltT = rand(2.6, 4.2);
-      // strike near (sometimes right on) the player, telegraphed for 0.9s
       const bx = clamp(player.x + player.w / 2 + pick([-48, -24, 0, 0, 24, 48]) + rand(-6, 6), 8, level.w * TS - 8);
       W.bolts.push({ x: bx, ground: groundYAt(bx, player.y), t: 0.9, strike: 0 });
     }
@@ -529,7 +619,7 @@ function updateWeather(dt) {
           b.strike = 0.25; Sound.sfx('thunder'); addShake(4); fx.flash = 0.35; fx.flashCol = '#e8f0ff';
           burst(b.x, b.ground, '#ffffaa', 18, 110);
           if (!player.dead && Math.abs(player.x + player.w / 2 - b.x) < 10 && player.y < b.ground) hurtPlayer(b.x);
-          for (const e of enemies) if (e.alive && Math.abs(e.x + e.w / 2 - b.x) < 10 && e.y < b.ground) killEnemy(e, 'zap');
+          for (const e of enemies) if (e.alive && !e.isBoss && Math.abs(e.x + e.w / 2 - b.x) < 10 && e.y < b.ground) killEnemy(e, 'zap');
         }
       } else {
         b.strike -= dt;
@@ -540,7 +630,7 @@ function updateWeather(dt) {
 }
 
 // ---------------------------------------------------------------------
-//  Scripted "unexpected" events
+//  Scripted events
 // ---------------------------------------------------------------------
 function updateEvents(dt) {
   const L = level;
@@ -551,7 +641,6 @@ function updateEvents(dt) {
     if (!zone || player.dead) continue;
     if (zone.some((r) => rectHit(player.x, player.y, player.w, player.h, r.x, r.y, r.w, r.h))) fireEvent(ev);
   }
-  // quakes keep dropping rocks for a while
   for (const ev of L.events) {
     if (ev.type !== 'quake' || !ev.fired || !(ev.left > 0)) continue;
     ev.left -= dt; ev.tick -= dt; addShake(1.2);
@@ -605,7 +694,6 @@ function fireEvent(ev) {
       startChaser(ev);
       break;
     case 'dissolve': {
-      // every puff cloud between two markers melts away, left to right
       const a = marks(ev.from)[0], b = marks(ev.to)[0];
       Sound.sfx('poof');
       for (const p of L.puffs) if (p.state === 'idle' && p.tx >= a.tx && p.tx <= b.tx) { p.state = 'shake'; p.t = (ev.delay || 0.5) + (p.tx - a.tx) * (ev.stagger || 0.05); }
@@ -619,12 +707,12 @@ function fireEvent(ev) {
       const a = marks(ev.from || 'q')[0], b = marks(ev.to || 'p')[0];
       const aw = b.x + TS - a.x, ah = b.y + TS - a.y;
       L.arena = { x: a.x, y: a.y, w: aw, h: ah };
-      // camera frames the arena, centred if the screen is wider than it
       cam.lock = { x: a.x - Math.max(0, VW - aw) / 2, y: a.y, w: Math.max(VW, aw), h: Math.max(VH, ah) };
       L.gates = marks(ev.gate || 'g').map((m) => ({ x: m.x, y: m.y, closed: true }));
       Sound.sfx('slam'); addShake(4);
-      Sound.Music.play('boss');
-      const boss = enemies.find((e) => e.type === 'boss');
+      const boss = enemies.find((e) => e.isBoss || e.type === 'boss');
+      const track = ev.music || (boss && boss.type === 'boss' ? 'boss' : 'miniboss');
+      Sound.Music.play(track);
       if (boss) boss.awake = true;
       break;
     }
@@ -635,8 +723,7 @@ function fireEvent(ev) {
 
 function updateFlagRun(ev) {
   const F = level.finish;
-  if (!F) return;
-  if (F.hop) return;
+  if (!F || F.hop) return;
   const hops = ev.markers || [];
   if (F.hops >= hops.length) return;
   const d = Math.abs(player.x + 5 - (F.x + 8)) + Math.abs(player.y - F.y);
@@ -678,19 +765,28 @@ function updateSecrets(dt) {
     if (inside && !s.found) {
       s.found = true; level.secretsFound++;
       Sound.sfx('secret'); floatText(player.x + 5, player.y - 10, 'SECRET!', '#ffd84a');
+      if (typeof addSuper === 'function') addSuper(15);
     }
   }
 }
 
 // ---------------------------------------------------------------------
-//  Particles, floating text, banners, screen shake
+//  Pooled Particles (zero GC churn), floating text, banners, arcs, shake
 // ---------------------------------------------------------------------
 function addParticle(x, y, o = {}) {
-  if (fx.particles.length > 700) return;
-  fx.particles.push({ x, y, vx: o.vx || 0, vy: o.vy || 0, g: o.g != null ? o.g : 300, life: o.life || 0.5, max: o.life || 0.5, col: o.col || '#ffffff', size: o.size || 1, drag: o.drag || 0, glow: !!o.glow });
+  const cap = Save.data.settings.particles === 'low' ? 200 : 560;
+  if (fx.particles.length >= cap) return;
+  const p = fx._pool.length ? fx._pool.pop() : {};
+  p.x = x; p.y = y; p.vx = o.vx || 0; p.vy = o.vy || 0;
+  p.g = o.g != null ? o.g : 300;
+  p.life = o.life || 0.5; p.max = p.life;
+  p.col = o.col || '#ffffff'; p.size = o.size || 1;
+  p.drag = o.drag || 0; p.glow = !!o.glow;
+  fx.particles.push(p);
 }
 function burst(x, y, col, n = 10, speed = 60, o = {}) {
-  for (let i = 0; i < n; i++) {
+  const k = Save.data.settings.particles === 'low' ? Math.max(3, Math.round(n * 0.5)) : n;
+  for (let i = 0; i < k; i++) {
     const a = Math.random() * Math.PI * 2, s = speed * (0.3 + Math.random() * 0.7);
     addParticle(x, y, { vx: Math.cos(a) * s, vy: Math.sin(a) * s - speed * 0.3, col, life: 0.3 + Math.random() * 0.4, size: Math.random() < 0.4 ? 2 : 1, ...o });
   }
@@ -704,19 +800,28 @@ function banner(text, col = '#ffd84a', time = 1.8) {
   fx.banners.push({ text, col, t: time, max: time });
 }
 function addShake(a) { if (Save.data.settings.shake) fx.shake = Math.max(fx.shake, a); }
+function addArc(x0, y0, x1, y1, col = '#4ae0ff', dur = 0.22) {
+  fx.arcs.push({ x0, y0, x1, y1, col, t: dur, max: dur });
+}
 
 function updateFx(dt) {
-  const P = fx.particles;
-  for (let i = P.length - 1; i >= 0; i--) {
+  const P = fx.particles, pool = fx._pool;
+  let i = P.length;
+  while (i--) {
     const p = P[i];
     p.vy += p.g * dt;
-    if (p.drag) { p.vx *= 1 - p.drag * dt; p.vy *= 1 - p.drag * dt; }
+    if (p.drag) { const d = 1 - p.drag * dt; p.vx *= d; p.vy *= d; }
     p.x += p.vx * dt; p.y += p.vy * dt;
     p.life -= dt;
-    if (p.life <= 0) P.splice(i, 1);
+    if (p.life <= 0) {
+      if (pool.length < 600) pool.push(p);
+      const last = P.pop();
+      if (i < P.length) P[i] = last;
+    }
   }
-  for (let i = fx.texts.length - 1; i >= 0; i--) { const t = fx.texts[i]; t.t -= dt; t.y -= 18 * dt; if (t.t <= 0) fx.texts.splice(i, 1); }
-  for (let i = fx.banners.length - 1; i >= 0; i--) { const b = fx.banners[i]; b.t -= dt; if (b.t <= 0) fx.banners.splice(i, 1); }
+  for (let j = fx.texts.length - 1; j >= 0; j--) { const t = fx.texts[j]; t.t -= dt; t.y -= 18 * dt; if (t.t <= 0) fx.texts.splice(j, 1); }
+  for (let j = fx.banners.length - 1; j >= 0; j--) { const b = fx.banners[j]; b.t -= dt; if (b.t <= 0) fx.banners.splice(j, 1); }
+  for (let j = fx.arcs.length - 1; j >= 0; j--) { fx.arcs[j].t -= dt; if (fx.arcs[j].t <= 0) fx.arcs.splice(j, 1); }
   fx.shake = Math.max(0, fx.shake - dt * 14);
   fx.flash = Math.max(0, fx.flash - dt * 2.5);
 }
@@ -734,7 +839,6 @@ function updateCamera(dt, snap = false) {
   const speed = Math.abs(p.vx);
   const lookTarget = p.facing * (speed > 40 ? 40 : 22);
   cam.look = approach(cam.look, lookTarget, 90 * dt);
-  // look down when holding down on the ground
   if (p.onGround && Input.held.down && !p.dead) cam.lookDown = Math.min(1, cam.lookDown + dt * 1.5); else cam.lookDown = Math.max(0, cam.lookDown - dt * 4);
   let tx = p.x + p.w / 2 - VW / 2 + cam.look;
   let ty = p.y + p.h / 2 - VH / 2 - 12 + cam.lookDown * 56;
@@ -743,8 +847,8 @@ function updateCamera(dt, snap = false) {
   tx = b.x1 < b.x0 ? (b.x0 + b.x1) / 2 : clamp(tx, b.x0, b.x1);
   ty = b.y1 < b.y0 ? (b.y0 + b.y1) / 2 : clamp(ty, b.y0, b.y1);
   if (snap) { cam.x = tx; cam.y = ty; return; }
-  cam.x += (tx - cam.x) * Math.min(1, 7 * dt);
-  const vyRate = p.vy > 150 ? 10 : 5;
+  cam.x += (tx - cam.x) * Math.min(1, 7.5 * dt);
+  const vyRate = p.vy > 150 ? 10 : 5.5;
   cam.y += (ty - cam.y) * Math.min(1, vyRate * dt);
   cam.x = b.x1 < b.x0 ? cam.x : clamp(cam.x, b.x0, b.x1);
   cam.y = b.y1 < b.y0 ? cam.y : clamp(cam.y, b.y0, b.y1);

@@ -1,6 +1,6 @@
 'use strict';
 // =====================================================================
-//  CORE — constants, math helpers, save data, input
+//  CORE — constants, math helpers, catalogs, save data, input
 // =====================================================================
 
 // The view is always 216 pixels tall; its width follows the screen's shape
@@ -15,6 +15,10 @@ const VW = (() => {
   return v < 384 ? 384 : v > 480 ? 480 : v;
 })();
 const STEP = 1 / 60;
+
+// `?muted=1` (or `?mute=1`) keeps every sound silent for automated runs without
+// touching the player's saved volume settings.
+const IS_MUTED = /[?&](muted|mute)=1(?:[&#]|$)/.test((typeof location !== 'undefined' && location && location.search) || '');
 
 const canvas = document.getElementById('game');
 canvas.width = VW; canvas.height = VH;
@@ -43,16 +47,39 @@ function mulberry32(seed) {
   };
 }
 
+// ---------- colour (cached: repeat calls are a Map lookup, no allocation) ----------
+// hexToRgb returns a shared, frozen [r, g, b] array: read it, never mutate it.
+const RGB_CACHE = new Map();
+const MIX_CACHE = new Map();   // a -> b -> t -> '#rrggbb'
+const COLOR_CACHE_MAX = 4096;  // safety valve for callers that animate `t` continuously
+let mixCacheSize = 0;
 function hexToRgb(hex) {
-  const n = parseInt(hex.slice(1), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  let c = RGB_CACHE.get(hex);
+  if (c) return c;
+  let s = String(hex).replace('#', '');
+  if (s.length === 3 || s.length === 4) s = s[0] + s[0] + s[1] + s[1] + s[2] + s[2];
+  const n = parseInt(s.slice(0, 6), 16) || 0;
+  c = Object.freeze([(n >> 16) & 255, (n >> 8) & 255, n & 255]);
+  if (RGB_CACHE.size >= COLOR_CACHE_MAX) RGB_CACHE.clear();
+  RGB_CACHE.set(hex, c);
+  return c;
 }
+const HEX2 = Array.from({ length: 256 }, (_, i) => (i < 16 ? '0' : '') + i.toString(16));
 function rgbToHex(r, g, b) {
-  return '#' + [r, g, b].map((v) => clamp(Math.round(v), 0, 255).toString(16).padStart(2, '0')).join('');
+  return '#' + HEX2[clamp(Math.round(r), 0, 255)] + HEX2[clamp(Math.round(g), 0, 255)] + HEX2[clamp(Math.round(b), 0, 255)];
 }
 function mixColor(a, b, t) {
+  let byB = MIX_CACHE.get(a);
+  if (!byB) { byB = new Map(); MIX_CACHE.set(a, byB); }
+  let byT = byB.get(b);
+  if (!byT) { byT = new Map(); byB.set(b, byT); }
+  let out = byT.get(t);
+  if (out !== undefined) return out;
   const A = hexToRgb(a), B = hexToRgb(b);
-  return rgbToHex(lerp(A[0], B[0], t), lerp(A[1], B[1], t), lerp(A[2], B[2], t));
+  out = rgbToHex(lerp(A[0], B[0], t), lerp(A[1], B[1], t), lerp(A[2], B[2], t));
+  if (++mixCacheSize > COLOR_CACHE_MAX) { MIX_CACHE.clear(); mixCacheSize = 1; byB = new Map(); MIX_CACHE.set(a, byB); byT = new Map(); byB.set(b, byT); }
+  byT.set(t, out);
+  return out;
 }
 function shade(hex, amt) { return amt >= 0 ? mixColor(hex, '#ffffff', amt) : mixColor(hex, '#000000', -amt); }
 
@@ -65,52 +92,165 @@ function formatTime(sec, withMs = true) {
   return withMs ? `${base}.${String(cs).padStart(2, '0')}` : base;
 }
 
+// ---------- catalogs ----------
+const CHAR_IDS = ['mossy', 'pip', 'ember', 'bruno', 'luna', 'quill', 'coral', 'zap', 'nyx', 'golden'];
+const MAX_CHARMS = 2;
+const CHARMS = [
+  { id: 'heart', name: 'VITAL HEART', cost: 25, col: '#ff4d6d', desc: '+1 MAX HEART FOR EVERY CLIMBER.' },
+  { id: 'magnet', name: 'GEM LOCKET', cost: 35, col: '#4ae0ff', desc: 'GENTLY PULLS NEARBY GEMS TOWARD YOU.' },
+  { id: 'feather', name: 'LIGHTSTEP', cost: 40, col: '#a6f27c', desc: 'HIGHER JUMP & FASTER AIR CONTROL.' },
+  { id: 'swift', name: 'QUICK CHARGE', cost: 45, col: '#ffd84a', desc: '35% FASTER ABILITY COOLDOWNS & SUPER.' },
+  { id: 'crown', name: 'COMBO CROWN', cost: 50, col: '#ff9a2a', desc: 'DOUBLE GEM WALLET REWARDS ON COMBOS.' },
+  { id: 'aegis', name: 'START SHIELD', cost: 60, col: '#6aa8ff', desc: 'BEGIN EVERY LEVEL WITH A BUBBLE SHIELD.' },
+];
+const HATS = [
+  { id: 'sprout', name: 'LEAF SPROUT', cost: 15, col: '#7aff9a', desc: 'A CHEERFUL LITTLE SPROUT.' },
+  { id: 'shades', name: 'COOL SHADES', cost: 25, col: '#4ae0ff', desc: 'TOO COOL FOR STORM CLOUDS.' },
+  { id: 'wizard', name: 'STAR WIZARD', cost: 35, col: '#c08aff', desc: 'POINTY HAT OF PURE MAGIC.' },
+  { id: 'viking', name: 'HORNED HELM', cost: 40, col: '#d8e0f0', desc: 'FOR FEARLESS MOUNTAIN CLIMBERS.' },
+  { id: 'halo', name: 'SKY HALO', cost: 55, col: '#fff4b0', desc: 'FLOATS SOFTLY ABOVE YOUR HEAD.' },
+  { id: 'crown', name: 'ROYAL CROWN', cost: 75, col: '#ffd84a', desc: 'FIT FOR THE MOUNTAIN CHAMPION.' },
+];
+const TROPHIES = [
+  { id: 'first_clear', name: 'FIRST STEPS', desc: 'CLEAR YOUR FIRST LEVEL.', col: '#a6f27c' },
+  { id: 'boss1', name: 'HORN BREAKER', desc: "DEFEAT BRAMBLEHORN IN THE HOLLOW.", col: '#7ad85a' },
+  { id: 'boss2', name: 'FIRE TAMER', desc: 'COOL DOWN IGNIS IN THE CRUCIBLE.', col: '#ff9a2a' },
+  { id: 'boss3', name: 'ICE BREAKER', desc: "THAW THE FROSTQUEEN'S SPIRE.", col: '#8ad8ff' },
+  { id: 'summit', name: 'TOP OF THE WORLD', desc: 'DEFEAT STORMBEAK AT THE SUMMIT.', col: '#ffd84a' },
+  { id: 'combo5', name: 'BOUNCE HOUSE', desc: 'STOMP 5 FOES IN ONE COMBO.', col: '#ff6ad5' },
+  { id: 'relic1', name: 'TREASURE HUNTER', desc: 'FIND A HIDDEN GOLDEN RELIC.', col: '#ffe066' },
+  { id: 'relic_all', name: 'RELIC KEEPER', desc: 'FIND EVERY GOLDEN RELIC.', col: '#fff4b0' },
+  { id: 'shopper', name: 'WINDOW SHOPPER', desc: 'BUY A CHARM OR A HAT.', col: '#4ae0ff' },
+  { id: 'untouchable', name: 'UNTOUCHABLE', desc: 'CLEAR A LEVEL WITHOUT GETTING HIT.', col: '#6aa8ff' },
+  { id: 'speedrun', name: 'SPEED CLIMBER', desc: 'BEAT A LEVEL UNDER ITS PAR TIME.', col: '#ff4d6d' },
+  { id: 'boss_rush', name: 'BOSS RUSH', desc: 'BEAT EVERY BOSS BACK TO BACK.', col: '#c08aff' },
+];
+// newly unlocked trophies wait here (oldest first) until the UI shows a toast
+const trophyQueue = [];
+
 // ---------- save data ----------
 const SAVE_KEY = 'mossys-climb-save-v2';
+// where each level of the 10-level mountain (v1.2) sits on the 14-level one
+const MAP10 = [0, 1, 2, 4, 5, 8, 9, 10, 12, 13];
 const Save = {
   data: null,
   defaults() {
     return {
-      version: 2,
-      layout: 10,
+      version: 3,
+      layout: 14,
       unlocked: 1,
       char: 'mossy',
       secret: false,
       seenIntro: false,
       levels: {},
       totalDeaths: 0,
-      settings: { music: 0.55, sfx: 0.8, shake: true, timer: true, assist: false, touch: 'auto', touchSize: 1, vibrate: true },
+      wallet: 0,
+      relics: {},
+      ownedCharms: [],
+      equippedCharms: [],
+      ownedHats: [],
+      hat: null,
+      trophies: {},
+      bossRushBest: null,
+      settings: {
+        music: 0.55, sfx: 0.8, shake: true, timer: true, assist: false,
+        touch: 'auto', touchSize: 1, vibrate: true, touchMode: 'dpad', particles: 'high', minimap: true,
+      },
     };
   },
   load() {
     let d = null;
     try { d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { d = null; }
     const def = this.defaults();
-    if (!d || typeof d !== 'object') d = def;
+    if (!d || typeof d !== 'object' || Array.isArray(d)) d = def;
+    if (!d.levels || typeof d.levels !== 'object') d.levels = {};
     // saves from the 8-level mountain: move progress onto the 10-level one
-    if (d && typeof d === 'object' && !d.layout) {
-      const MAP8 = [0, 1, 2, 4, 5, 6, 8, 9], old = d.levels || {}, lv = {};
-      for (const k in old) { const n = MAP8[k]; if (n != null) lv[n] = { ...old[k], gems: [], stars: [!!old[k].done, false, !!(old[k].stars && old[k].stars[2])] }; }
+    if (!d.layout) {
+      const MAP8 = [0, 1, 2, 4, 5, 6, 8, 9], old = d.levels, lv = {};
+      for (const k in old) { const n = MAP8[k]; if (n != null && old[k]) lv[n] = { ...old[k], gems: [], stars: [!!old[k].done, false, !!(old[k].stars && old[k].stars[2])] }; }
       d.levels = lv;
       d.unlocked = Math.max(1, (MAP8[Math.max(0, (d.unlocked || 1) - 1)] || 0) + 1);
       d.layout = 10;
     }
-    if (d && typeof d === 'object' && d.char && !['mossy', 'pip', 'ember', 'bruno', 'luna', 'quill', 'golden'].includes(d.char)) d.char = 'mossy';
+    // saves from the 10-level mountain: same levels, new neighbours (bosses & new worlds slot in)
+    if (d.layout === 10) {
+      const old = d.levels, lv = {};
+      for (const k in old) { const n = MAP10[k]; if (n != null && old[k]) lv[n] = old[k]; }
+      d.levels = lv;
+      d.unlocked = Math.max(1, (MAP10[clamp((d.unlocked || 1) - 1, 0, MAP10.length - 1)] || 0) + 1);
+      d.layout = 14;
+    }
+    const legacy = !(d.version >= 3);
     for (const k in def) if (!(k in d)) d[k] = def[k];
+    if (!d.settings || typeof d.settings !== 'object') d.settings = def.settings;
     for (const k in def.settings) if (!(k in d.settings)) d.settings[k] = def.settings[k];
+    // sanitise everything the shop / wardrobe / trophy case reads
+    if (!CHAR_IDS.includes(d.char)) d.char = 'mossy';
+    d.unlocked = clamp(Math.floor(Number(d.unlocked) || 1), 1, 14);
+    const arr = (v) => (Array.isArray(v) ? v : []);
+    const map = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+    d.relics = map(d.relics); d.trophies = map(d.trophies);
+    d.ownedCharms = arr(d.ownedCharms).filter((id, i, a) => CHARMS.some((c) => c.id === id) && a.indexOf(id) === i);
+    d.equippedCharms = arr(d.equippedCharms).filter((id, i, a) => d.ownedCharms.includes(id) && a.indexOf(id) === i).slice(0, MAX_CHARMS);
+    d.ownedHats = arr(d.ownedHats).filter((id, i, a) => HATS.some((h) => h.id === id) && a.indexOf(id) === i);
+    if (d.hat != null && !d.ownedHats.includes(d.hat)) d.hat = null;
+    d.wallet = Math.max(0, Math.floor(Number(d.wallet) || 0));
+    if (d.bossRushBest != null && !(Number(d.bossRushBest) > 0)) d.bossRushBest = null;
+    // returning climbers start the shop with the gems they already gathered
+    if (legacy) for (const k in d.levels) { const g = d.levels[k] && d.levels[k].gems; if (Array.isArray(g)) d.wallet += g.length; }
+    d.version = 3;
     this.data = d;
   },
   write() {
+    if (this._timer) { clearTimeout(this._timer); this._timer = 0; }
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.data)); } catch (e) { /* storage unavailable */ }
+  },
+  // coalesce bursts of small changes (gem pickups) into one write
+  writeSoon() {
+    if (this._timer) return;
+    try { this._timer = setTimeout(() => { this._timer = 0; this.write(); }, 400) || 0; } catch (e) { this._timer = 0; }
+    if (!this._timer) this.write();
   },
   level(i) {
     if (!this.data.levels[i]) this.data.levels[i] = { done: false, best: null, gems: [], deaths: 0, stars: [false, false, false] };
     return this.data.levels[i];
   },
+  // is this charm equipped (i.e. is its effect active)?
+  hasCharm(id) { return this.data.equippedCharms.includes(id); },
+  ownsCharm(id) { return this.data.ownedCharms.includes(id); },
+  ownsHat(id) { return this.data.ownedHats.includes(id); },
+  addWallet(n) {
+    n = Math.round(Number(n) || 0);
+    if (!n) return this.data.wallet;
+    this.data.wallet = Math.max(0, this.data.wallet + n);
+    this.writeSoon();
+    return this.data.wallet;
+  },
+  totalStars() {
+    let n = 0;
+    for (const k in this.data.levels) { const s = this.data.levels[k] && this.data.levels[k].stars; if (s) for (const v of s) if (v) n++; }
+    return n;
+  },
+  totalRelics() {
+    let n = 0;
+    for (const k in this.data.relics) if (this.data.relics[k]) n++;
+    return n;
+  },
+  // returns true only the first time; the trophy is queued for the UI toast
+  unlockTrophy(id) {
+    if (this.data.trophies[id]) return false;
+    const t = TROPHIES.find((x) => x.id === id);
+    if (!t) return false;
+    this.data.trophies[id] = Date.now();
+    trophyQueue.push(t);
+    this.write();
+    return true;
+  },
   reset() {
     const keepSettings = this.data.settings;
     this.data = this.defaults();
     this.data.settings = keepSettings;
+    trophyQueue.length = 0;
     this.write();
   },
 };
@@ -126,6 +266,7 @@ const Input = (() => {
     down: ['ArrowDown', 'KeyS'],
     jump: ['Space', 'KeyZ', 'KeyK', 'ArrowUp', 'KeyW'],
     action: ['KeyX', 'KeyJ', 'KeyC', 'ShiftLeft', 'ShiftRight'],
+    super: ['KeyQ', 'KeyE', 'KeyV'],
     confirm: ['Enter', 'NumpadEnter', 'Space', 'KeyZ'],
     back: ['Escape', 'Backspace', 'KeyX'],
     pause: ['Escape', 'KeyP', 'Enter'],
@@ -135,7 +276,7 @@ const Input = (() => {
   };
   const PADMAP = {
     left: [14], right: [15], up: [12], down: [13],
-    jump: [0], action: [2, 1, 5, 7], confirm: [0], back: [1], pause: [9], retry: [8],
+    jump: [0], action: [2, 1, 5, 7], super: [3, 4, 6], confirm: [0], back: [1], pause: [9], retry: [8],
     mute: [], fullscreen: [],
   };
   const ACTIONS = Object.keys(KEYMAP);
@@ -155,6 +296,16 @@ const Input = (() => {
   let downId = null, downCX = 0, downCY = 0, downX = 0, downY = 0, accDX = 0, accDY = 0, lastX = 0, lastY = 0;
   let onAnyInput = null;
 
+  // every finger / mouse button currently on the touch pad: key -> { x, y, y0 }
+  const contacts = new Map();
+  let padRefresh = null;     // set by bindTouchPad: re-evaluates the pad after contacts change
+  const TOUCH_ACTS = ['left', 'right', 'down', 'jump', 'action', 'super', 'pause', 'retry'];
+  function releaseTouches() {
+    contacts.clear();
+    for (const a of TOUCH_ACTS) touchState[a] = false;
+    if (padRefresh) padRefresh(true);
+  }
+
   const PREVENT = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Backspace']);
   window.addEventListener('keydown', (e) => {
     if (PREVENT.has(e.code)) e.preventDefault();
@@ -164,8 +315,8 @@ const Input = (() => {
     if (onAnyInput) onAnyInput();
   });
   window.addEventListener('keyup', (e) => { keysDown.delete(e.code); });
-  window.addEventListener('blur', () => { keysDown.clear(); for (const k in touchState) touchState[k] = false; });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { keysDown.clear(); for (const k in touchState) touchState[k] = false; } });
+  window.addEventListener('blur', () => { keysDown.clear(); releaseTouches(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { keysDown.clear(); releaseTouches(); } });
 
   // Pointer for menus and HUD buttons. It listens on the whole window so taps on the dark
   // bars beside the canvas still count (clamped to the nearest edge). A mouse clicks on press;
@@ -208,57 +359,138 @@ const Input = (() => {
   window.addEventListener('contextmenu', (e) => e.preventDefault());
 
   // On-screen controls. Rather than demanding exact button hits, the screen is split into
-  // forgiving zones: the left 45% is movement (left/right decided by which side of the gap
-  // between the two arrows the thumb is on, so it can rock or slide between them), and the
-  // whole lower right is JUMP except the power button (only for climbers whose power needs
-  // one). There is no DOWN button: sliding the movement thumb down from where it landed holds
-  // DOWN (crouch / look down, and with JUMP drops through planks). Every touch is re-evaluated
-  // on every event, so multi-touch and sliding fingers just work.
-  const TOUCH_ACTS = ['left', 'right', 'down', 'jump', 'action', 'pause'];
-  const PULL_PX = 30;
+  // forgiving zones. Left ~44% is movement: left/right is decided by which side of the gap
+  // between the two arrows the thumb is on (so it can rock or slide between them), and DOWN
+  // is either the ▼ pill above the arrows or sliding the thumb 28px down from where it landed.
+  // The lower right is JUMP everywhere except the POWER and SUPER buttons; PAUSE and RETRY sit
+  // top-right. Every contact is re-evaluated on every event, so multi-touch and sliding fingers
+  // just work. Real fingers come in as Touch Events; mouse/pen (touch controls forced 'on' on a
+  // desktop) come in as Pointer Events — pointer events from fingers are ignored so nothing
+  // double-fires.
+  const PULL_PX = 28;
   function bindTouchPad(root) {
-    if (!root) return;
+    if (!root || !root.addEventListener) return;
     const el = (id) => document.getElementById(id);
-    const btn = { left: el('b-left'), right: el('b-right'), down: el('b-down'), jump: el('b-jump'), action: el('b-act'), pause: el('b-pause') };
-    const box = (e, pad = 0) => { const r = e.getBoundingClientRect(); return { l: r.left - pad, t: r.top - pad, r: r.right + pad, b: r.bottom + pad }; };
+    const btn = {
+      left: el('b-left'), right: el('b-right'), down: el('b-down'), jump: el('b-jump'),
+      action: el('b-act'), super: el('b-super'), pause: el('b-pause'), retry: el('b-retry'),
+    };
+    const nub = el('touch-nub');
+    const NONE = { l: 0, t: 0, r: -1, b: -1 };
+    const box = (e, pad = 0) => {
+      if (!e) return NONE;
+      const r = e.getBoundingClientRect();
+      if (!r.width || !r.height) return NONE;   // hidden (display: none)
+      return { l: r.left - pad, t: r.top - pad, r: r.right + pad, b: r.bottom + pad };
+    };
     const inside = (x, y, R) => x >= R.l && x <= R.r && y >= R.t && y <= R.b;
-    const startY = new Map();   // touch id -> where that finger landed
-    const recompute = (e) => {
-      if (e.cancelable) e.preventDefault();
-      if (e.type === 'touchstart') for (const t of e.changedTouches) startY.set(t.identifier, t.clientY);
-      else if (e.type === 'touchend' || e.type === 'touchcancel') for (const t of e.changedTouches) startY.delete(t.identifier);
+    // button rectangles are cached; refreshed on every new contact, on resize, and every 250ms
+    let boxes = null, boxesAt = 0;
+    const now = () => Date.now();
+    const getBoxes = (force) => {
+      if (!force && boxes && now() - boxesAt < 250) return boxes;
+      boxesAt = now();
+      boxes = {
+        L: box(btn.left), R: box(btn.right), D: box(btn.down, 8), A: box(btn.action, 12),
+        S: box(btn.super, 10), P: box(btn.pause, 10), Rt: box(btn.retry, 10),
+      };
+      return boxes;
+    };
+    window.addEventListener('resize', () => { boxes = null; });
+    window.addEventListener('orientationchange', () => { boxes = null; });
+
+    let nubOn = false;
+    const showNub = (x, y) => {
+      if (!nub) return;
+      nub.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0) translate(-50%, -50%)`;
+      if (!nubOn) { nubOn = true; nub.classList.add('on'); }
+    };
+    const hideNub = () => { if (nub && nubOn) { nubOn = false; nub.classList.remove('on'); } };
+
+    const evaluate = (fresh) => {
       const W = window.innerWidth, H = window.innerHeight;
-      const L = box(btn.left), R = box(btn.right), A = box(btn.action, 12), Pz = box(btn.pause, 12);
-      const mid = (L.r + R.l) / 2;
-      const hasPower = btn.action.classList.contains('show');
+      const B = getBoxes(fresh);
+      const mid = B.L.r >= B.L.l && B.R.r >= B.R.l ? (B.L.r + B.R.l) / 2 : W * 0.15;
       const next = {};
-      for (const t of e.touches) {
-        const x = t.clientX, y = t.clientY;
-        if (inside(x, y, Pz)) { next.pause = true; continue; }
-        if (x < W * 0.45) {
-          const y0 = startY.has(t.identifier) ? startY.get(t.identifier) : y;
-          if (y0 < H * 0.28) continue;
+      let nubAt = null;
+      for (const c of contacts.values()) {
+        const x = c.x, y = c.y;
+        if (inside(x, y, B.P)) { next.pause = true; continue; }
+        if (inside(x, y, B.Rt)) { next.retry = true; continue; }
+        if (x < W * 0.44) {
+          if (c.y0 < H * 0.28) continue;          // landed up in the HUD: not movement
+          if (!nubAt) nubAt = c;
+          if (inside(x, y, B.D)) { next.down = true; c.y0 = y; continue; }   // re-anchor on the pill
           if (x < mid) next.left = true; else next.right = true;
-          if (y - y0 > PULL_PX) next.down = true;
+          if (y - c.y0 > PULL_PX) next.down = true;
         } else if (y > H * 0.24) {
-          if (hasPower && inside(x, y, A)) next.action = true;
+          if (inside(x, y, B.S)) next.super = true;
+          else if (inside(x, y, B.A)) next.action = true;
           else next.jump = true;
         }
       }
+      if (nubAt) showNub(nubAt.x, nubAt.y); else hideNub();
       for (const a of TOUCH_ACTS) {
-        if (next[a] && !touchState[a]) {
+        const on = !!next[a];
+        if (on && !touchState[a]) {
           touchLatch.add(a);
-          if ((a === 'jump' || a === 'action') && Save.data.settings.vibrate) buzz(10);
+          if ((a === 'jump' || a === 'action' || a === 'super') && Save.data.settings.vibrate) buzz(a === 'super' ? 22 : 10);
         }
-        touchState[a] = !!next[a];
-        if (btn[a]) btn[a].classList.toggle('on', !!next[a]);
+        touchState[a] = on;
+        if (btn[a] && btn[a].classList.contains('on') !== on) btn[a].classList.toggle('on', on);
       }
+    };
+    padRefresh = (clearOnly) => {
+      if (clearOnly) {
+        hideNub();
+        for (const a of TOUCH_ACTS) if (btn[a]) btn[a].classList.remove('on');
+        return;
+      }
+      evaluate(false);
+    };
+    const touched = () => {
       device = 'touch'; anyLatch = true;
       if (onAnyInput) onAnyInput();
     };
-    for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) root.addEventListener(ev, recompute, { passive: false });
+
+    // ---- touch events (real fingers) ----
+    const onTouch = (e) => {
+      if (e.cancelable) e.preventDefault();
+      const fresh = e.type === 'touchstart';
+      if (fresh) for (const t of e.changedTouches) contacts.set('t' + t.identifier, { x: t.clientX, y: t.clientY, y0: t.clientY });
+      else if (e.type === 'touchmove') for (const t of e.changedTouches) { const c = contacts.get('t' + t.identifier); if (c) { c.x = t.clientX; c.y = t.clientY; } }
+      else for (const t of e.changedTouches) contacts.delete('t' + t.identifier);
+      // drop fingers the browser no longer reports (a lost touchend must never stick a button)
+      const live = new Set();
+      for (const t of e.touches) live.add('t' + t.identifier);
+      for (const k of [...contacts.keys()]) if (k[0] === 't' && !live.has(k)) contacts.delete(k);
+      evaluate(fresh);
+      touched();
+    };
+    for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) root.addEventListener(ev, onTouch, { passive: false });
+
+    // ---- pointer events (mouse / pen when touch controls are forced on) ----
+    const onPointer = (e) => {
+      if (e.pointerType === 'touch') return;     // handled by the touch events above
+      const k = 'p' + e.pointerId;
+      if (e.type === 'pointerdown') {
+        if (e.button != null && e.button > 0) return;
+        if (e.cancelable) e.preventDefault();
+        contacts.set(k, { x: e.clientX, y: e.clientY, y0: e.clientY });
+        try { if (e.target && e.target.setPointerCapture) e.target.setPointerCapture(e.pointerId); } catch (err) { /* not capturable */ }
+        evaluate(true);
+        touched();
+      } else if (e.type === 'pointermove') {
+        const c = contacts.get(k);
+        if (!c) return;
+        c.x = e.clientX; c.y = e.clientY;
+        evaluate(false);
+      } else if (contacts.delete(k)) {
+        evaluate(false);
+      }
+    };
+    for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'lostpointercapture']) root.addEventListener(ev, onPointer);
   }
-  function releaseTouches() { for (const a of TOUCH_ACTS) touchState[a] = false; }
 
   function pollPad(curOut, latchOut) {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
@@ -325,13 +557,14 @@ function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch 
 // Human-readable control names for the current input device
 function keyName(action) {
   const d = Input.device;
-  if (d === 'pad') return { jump: 'A', action: 'X', pause: 'START', confirm: 'A', back: 'B', retry: 'SELECT', down: 'DOWN', drop: 'HOLD DOWN AND PRESS A' }[action] || action.toUpperCase();
-  if (d === 'touch') return { jump: '▲', action: powerButtonLabel() || 'POWER', pause: 'II', confirm: 'TAP', back: 'BACK', retry: 'RETRY', down: 'DOWN', drop: 'SLIDE YOUR ◀ ▶ THUMB DOWN AND TAP ▲' }[action] || action.toUpperCase();
-  return { jump: 'SPACE', action: 'X', pause: 'ESC', confirm: 'ENTER', back: 'ESC', retry: 'R', down: 'DOWN', drop: 'HOLD DOWN AND PRESS SPACE' }[action] || action.toUpperCase();
+  if (d === 'pad') return { jump: 'A', action: 'X', super: 'Y', pause: 'START', confirm: 'A', back: 'B', retry: 'SELECT', down: 'DOWN', drop: 'HOLD DOWN AND PRESS A' }[action] || action.toUpperCase();
+  if (d === 'touch') return { jump: '▲', action: powerButtonLabel() || 'POWER', super: 'SUPER', pause: 'II', confirm: 'TAP', back: 'BACK', retry: 'RETRY', down: 'DOWN', drop: 'TAP ▼ + ▲' }[action] || action.toUpperCase();
+  return { jump: 'SPACE', action: 'X', super: 'E', pause: 'ESC', confirm: 'ENTER', back: 'ESC', retry: 'R', down: 'DOWN', drop: 'HOLD DOWN AND PRESS SPACE' }[action] || action.toUpperCase();
 }
 const touchUI = () => Input.device === 'touch';
-// the on-screen power button only exists for climbers whose power is a button press
+// one-word label for the on-screen power button (every climber has an active power)
+const POWER_LABELS = { grip: 'TONGUE', double: 'GUST', dash: 'DASH', slam: 'SLAM', glide: 'BLINK', roll: 'ROLL', bubble: 'BUBBLE', zap: 'ZAP', swoop: 'SWOOP', all: 'TONGUE' };
 function powerButtonLabel(id) {
-  const c = charById(id || (typeof player !== 'undefined' && player.char ? player.char.id : Save.data.char));
-  return { dash: 'DASH', slam: 'SLAM', all: 'DASH', roll: 'ROLL' }[c.ability] || null;
+  const c = charById(id || (typeof player !== 'undefined' && player && player.char ? player.char.id : Save.data.char));
+  return (c && POWER_LABELS[c.ability]) || 'POWER';
 }

@@ -24,52 +24,189 @@
 
   /* ---------- loading screen ---------- */
   #loader {
-    position: fixed; inset: 0; z-index: 20; background: #0a0812;
+    position: fixed; inset: 0; z-index: 20; overflow: hidden;
+    background:
+      radial-gradient(ellipse 90% 60% at 50% 115%, #3a2a5e 0%, rgba(42, 30, 74, 0.6) 35%, rgba(10, 8, 18, 0) 70%),
+      radial-gradient(ellipse 60% 40% at 20% 10%, rgba(74, 224, 255, 0.07), rgba(10, 8, 18, 0) 70%),
+      linear-gradient(180deg, #07060f 0%, #120d26 55%, #1c1436 100%);
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vmin;
     transition: opacity 0.45s ease;
   }
+  /* two layers of pixel stars, twinkling out of step */
+  #loader::before, #loader::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background-repeat: repeat; image-rendering: pixelated;
+  }
+  #loader::before {
+    background-image:
+      radial-gradient(1.5px 1.5px at 12% 18%, #fff 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 37% 8%, #ffe9a8 50%, transparent 51%),
+      radial-gradient(1px 1px at 61% 24%, #fff 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 83% 12%, #cfe8ff 50%, transparent 51%),
+      radial-gradient(1px 1px at 92% 38%, #fff 50%, transparent 51%),
+      radial-gradient(1px 1px at 6% 44%, #fff 50%, transparent 51%);
+    background-size: 320px 220px;
+    animation: twinkle 3.2s ease-in-out infinite;
+  }
+  #loader::after {
+    background-image:
+      radial-gradient(1px 1px at 22% 30%, #fff 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 48% 16%, #c08aff 50%, transparent 51%),
+      radial-gradient(1px 1px at 71% 6%, #fff 50%, transparent 51%),
+      radial-gradient(1px 1px at 88% 28%, #ffe9a8 50%, transparent 51%);
+    background-size: 260px 180px;
+    animation: twinkle 2.4s ease-in-out -1.2s infinite;
+  }
+  @keyframes twinkle { 0%, 100% { opacity: 0.85; } 50% { opacity: 0.3; } }
+  #loader > * { position: relative; z-index: 1; }
   #loader.done { opacity: 0; pointer-events: none; }
   #loader svg { image-rendering: pixelated; display: block; }
-  #ld-logo { width: min(70vw, 92vmin); height: auto; }
+  #ld-logo { width: min(70vw, 92vmin); height: auto; filter: drop-shadow(0 0 2.2vmin rgba(255, 216, 74, 0.22)); }
   #ld-frog { width: 14vmin; height: auto; animation: hop 0.7s ease-in-out infinite; }
   @keyframes hop { 0%, 100% { transform: translateY(0) scale(1.06, 0.94); } 45% { transform: translateY(-3.5vmin) scale(0.94, 1.06); } }
   #ld-shadow { width: 10vmin; height: 1.4vmin; border-radius: 50%; background: rgba(0, 0, 0, 0.45); margin-top: -3vmin; animation: shadow 0.7s ease-in-out infinite; }
   @keyframes shadow { 0%, 100% { transform: scaleX(1); } 45% { transform: scaleX(0.6); opacity: 0.5; } }
-  #ld-bar { width: min(56vw, 70vmin); height: 2.2vmin; min-height: 8px; border: 0.5vmin solid #ffd84a; padding: 0.4vmin; box-sizing: border-box; image-rendering: pixelated; }
-  #ld-bar i { display: block; height: 100%; width: 4%; background: repeating-linear-gradient(90deg, #7ad85a 0 6px, #5cc24a 6px 12px); transition: width 0.25s ease; }
-  #ld-msg { color: #a8a0c0; font: 700 clamp(11px, 2.6vmin, 18px)/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.15em; text-transform: uppercase; }
+  #ld-bar {
+    width: min(56vw, 70vmin); height: 2.2vmin; min-height: 8px; border: 0.5vmin solid #ffd84a; padding: 0.4vmin;
+    box-sizing: border-box; image-rendering: pixelated; background: rgba(10, 8, 18, 0.7);
+    box-shadow: 0 0 1.6vmin rgba(255, 216, 74, 0.35), inset 0 0 1vmin rgba(0, 0, 0, 0.6);
+  }
+  #ld-bar i {
+    display: block; height: 100%; width: 4%; transition: width 0.25s ease;
+    background: repeating-linear-gradient(90deg, #8ae86a 0 6px, #5cc24a 6px 12px);
+    box-shadow: 0 0 1.2vmin rgba(138, 232, 106, 0.75);
+  }
+  #ld-msg { color: #b8b0d0; font: 700 clamp(11px, 2.6vmin, 18px)/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.15em; text-transform: uppercase; text-shadow: 0 0 8px rgba(192, 138, 255, 0.35); }
 
-  /* ---------- touch controls ---------- */
-  #touch { position: fixed; inset: 0; pointer-events: none; display: none; z-index: 5; --s: 1; }
+  /* ---------- touch controls ----------
+     --s is the player's BUTTON SIZE setting (0.85 / 1 / 1.18). Every size is also capped by
+     the viewport so nothing overlaps on short or narrow landscape phones. */
+  #touch {
+    position: fixed; inset: 0; pointer-events: none; display: none; z-index: 5; --s: 1;
+    --el: calc(max(14px, 2.2vw) + env(safe-area-inset-left, 0px));
+    --er: calc(max(14px, 2.2vw) + env(safe-area-inset-right, 0px));
+    --eb: calc(max(14px, 3.6vh) + env(safe-area-inset-bottom, 0px));
+    --et: calc(8px + env(safe-area-inset-top, 0px));
+    --gap: min(calc(10px * var(--s)), 2.6vh, 1.6vw);
+    --dm: min(calc(76px * var(--s)), 23vh, 15.5vw);     /* ◀ ▶ */
+    --dj: min(calc(94px * var(--s)), 28vh, 19vw);       /* ▲ jump */
+    --da: min(calc(66px * var(--s)), 20vh, 13.5vw);     /* power */
+    --dsu: min(calc(58px * var(--s)), 17vh, 12vw);      /* super */
+    --dh: min(calc(44px * var(--s)), 12vh, 10vw);       /* pause / retry */
+  }
   #touch.show { display: block; }
   .zone { position: absolute; pointer-events: auto; touch-action: none; }
-  #z-move { left: 0; bottom: 0; width: 45%; height: 72%; }
-  #z-jump { right: 0; bottom: 0; width: 55%; height: 76%; }
+  #z-move { left: 0; bottom: 0; width: 44%; height: 72%; }
+  #z-jump { right: 0; bottom: 0; width: 56%; height: 76%; }
+
   .tb {
-    position: absolute; display: flex; align-items: center; justify-content: center;
-    width: calc(var(--d) * var(--s)); height: calc(var(--d) * var(--s)); border-radius: 50%;
-    color: rgba(255, 255, 255, 0.92); background: rgba(16, 12, 30, 0.38);
-    border: 2px solid rgba(255, 255, 255, 0.32); box-sizing: border-box;
-    font: 700 calc(20px * var(--s))/1 system-ui, sans-serif; pointer-events: none;
-    transition: transform 0.06s, background 0.06s, border-color 0.06s;
+    position: absolute; display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+    width: var(--d); height: var(--d); border-radius: 50%; pointer-events: none; isolation: isolate;
+    color: rgba(255, 255, 255, 0.94); text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+    font: 800 calc(var(--d) * 0.27)/1 system-ui, sans-serif;
+    background:
+      radial-gradient(circle at 50% 22%, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 55%),
+      linear-gradient(180deg, rgba(40, 34, 70, 0.5), rgba(12, 10, 26, 0.58));
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.28), inset 0 -3px 6px rgba(0, 0, 0, 0.3), 0 4px 14px rgba(0, 0, 0, 0.28);
+    transition: transform 0.07s ease-out, background-color 0.07s, border-color 0.07s, box-shadow 0.07s, opacity 0.15s;
+    will-change: transform;
   }
-  #b-act.show { display: flex; }
-  .tb.on { background: rgba(255, 216, 74, 0.42); border-color: #ffd84a; transform: scale(0.92); }
-  .tb small { font-size: calc(10px * var(--s)); letter-spacing: 1px; font-weight: 800; }
-  #b-left  { --d: 76px; left: calc(16px + env(safe-area-inset-left)); bottom: calc(20px + env(safe-area-inset-bottom)); }
-  #b-right { --d: 76px; left: calc(16px + 84px * var(--s) + env(safe-area-inset-left)); bottom: calc(20px + env(safe-area-inset-bottom)); }
-  /* not a button: lights up while the movement thumb is slid down (crouch / drop through) */
-  #b-down  { --d: 34px; left: calc(16px + 59px * var(--s) + env(safe-area-inset-left)); bottom: calc(26px + 80px * var(--s) + env(safe-area-inset-bottom)); opacity: 0; font-size: calc(14px * var(--s)); }
-  #b-down.on { opacity: 1; transform: none; }
-  #b-jump  { --d: 92px; right: calc(18px + env(safe-area-inset-right)); bottom: calc(22px + env(safe-area-inset-bottom)); }
-  #b-act   { display: none; --d: 66px; right: calc(18px + 100px * var(--s) + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); }
-  #b-pause {
+  .tb > * { position: relative; z-index: 2; }
+  .tb small { font-size: calc(var(--d) * 0.17); letter-spacing: 0.06em; font-weight: 900; }
+  .tb.on {
+    transform: scale(0.9);
+    background:
+      radial-gradient(circle at 50% 30%, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 60%),
+      linear-gradient(180deg, rgba(255, 216, 74, 0.5), rgba(255, 170, 40, 0.38));
+    border-color: #ffe27a;
+    box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.4), 0 0 16px rgba(255, 216, 74, 0.55);
+  }
+
+  /* movement */
+  #b-left  { --d: var(--dm); left: var(--el); bottom: var(--eb); }
+  #b-right { --d: var(--dm); left: calc(var(--el) + var(--dm) + var(--gap)); bottom: var(--eb); }
+  #b-down {
+    --d: var(--dm); width: calc(var(--dm) * 0.92); height: calc(var(--dm) * 0.44); border-radius: 999px;
+    left: calc(var(--el) + var(--dm) + var(--gap) * 0.5 - var(--dm) * 0.46);
+    bottom: calc(var(--eb) + var(--dm) + var(--gap));
+    font-size: calc(var(--dm) * 0.22); opacity: 0.85;
+    border-color: rgba(200, 190, 255, 0.38);
+  }
+  #b-down.on { opacity: 1; }
+
+  /* thumb tracker for the movement hand */
+  #touch-nub {
+    position: absolute; left: 0; top: 0; pointer-events: none; z-index: 1;
+    width: calc(var(--dm) * 0.62); height: calc(var(--dm) * 0.62); border-radius: 50%; box-sizing: border-box;
+    background: radial-gradient(circle, rgba(166, 242, 124, 0.38) 0%, rgba(166, 242, 124, 0.12) 45%, rgba(166, 242, 124, 0) 70%);
+    border: 2px solid rgba(166, 242, 124, 0.55); box-shadow: 0 0 14px rgba(166, 242, 124, 0.35);
+    opacity: 0; transform: translate3d(-200px, -200px, 0); transition: opacity 0.12s ease-out; will-change: transform, opacity;
+  }
+  #touch-nub.on { opacity: 1; }
+
+  /* jump: golden-green */
+  #b-jump {
+    --d: var(--dj); right: var(--er); bottom: var(--eb);
+    font-size: calc(var(--dj) * 0.3);
+    border-color: rgba(176, 240, 110, 0.75);
+    box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.28), inset 0 -3px 6px rgba(0, 0, 0, 0.3), 0 0 0 2px rgba(255, 216, 74, 0.22), 0 4px 16px rgba(0, 0, 0, 0.3);
+  }
+
+  /* power: cyan ring with an orange inner ring; --cd (0..1, fraction of cooldown left) sweeps a dark wedge */
+  #b-act {
+    --d: var(--da); --cd: 0; display: flex; right: calc(var(--er) + var(--dj) + var(--gap)); bottom: var(--eb);
+    border-color: rgba(74, 224, 255, 0.78);
+    box-shadow: inset 0 0 0 2px rgba(255, 154, 42, 0.38), inset 0 1.5px 0 rgba(255, 255, 255, 0.28), 0 4px 14px rgba(0, 0, 0, 0.28);
+  }
+  #b-act::after {
+    content: ''; position: absolute; inset: 0; border-radius: 50%; z-index: 1; pointer-events: none;
+    background: conic-gradient(rgba(8, 6, 18, 0.66) calc(var(--cd) * 1turn), rgba(0, 0, 0, 0) 0);
+  }
+  #b-act.on { box-shadow: inset 0 0 0 2px rgba(255, 154, 42, 0.7), 0 0 16px rgba(74, 224, 255, 0.55); }
+
+  /* super: hidden until the meter fills (.show), rainbow-gold pulse when .ready */
+  #b-super {
+    --d: var(--dsu); display: none;
+    right: calc(var(--er) + (var(--dj) - var(--dsu)) / 2); bottom: calc(var(--eb) + var(--dj) + var(--gap) * 1.4);
+    border-color: rgba(255, 216, 74, 0.85); color: #fff7d0;
+  }
+  #b-super.show, #b-super.ready { display: flex; animation: superPulse 0.9s ease-in-out infinite; }
+  #b-super::before {
+    content: ''; position: absolute; inset: -4px; border-radius: 50%; z-index: 0;
+    background: conic-gradient(#ff4d6d, #ffd84a, #a6f27c, #4ae0ff, #c08aff, #ff4d6d);
+    animation: superSpin 1.4s linear infinite; opacity: 0.95;
+  }
+  #b-super::after {
+    content: ''; position: absolute; inset: 1px; border-radius: 50%; z-index: 1;
+    background: radial-gradient(circle at 50% 25%, rgba(255, 244, 176, 0.45), rgba(60, 40, 10, 0.75) 70%);
+  }
+  #b-super.on { animation: none; transform: scale(0.9); box-shadow: 0 0 24px rgba(255, 216, 74, 0.95); }
+  @keyframes superSpin { to { transform: rotate(1turn); } }
+  @keyframes superPulse {
+    0%, 100% { box-shadow: 0 0 8px rgba(255, 216, 74, 0.55); transform: scale(1); }
+    50% { box-shadow: 0 0 22px rgba(255, 216, 74, 0.95), 0 0 36px rgba(192, 138, 255, 0.45); transform: scale(1.07); }
+  }
+
+  /* top-right: retry + pause (small frosted tiles) */
+  .hb {
     position: absolute; pointer-events: auto; touch-action: none; display: flex; align-items: center; justify-content: center;
-    top: calc(8px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right));
-    width: 46px; height: 46px; border-radius: 12px; color: #fff; font: 800 16px/1 system-ui, sans-serif;
-    background: rgba(16, 12, 30, 0.45); border: 2px solid rgba(255, 255, 255, 0.3); box-sizing: border-box;
+    top: var(--et); width: var(--dh); height: var(--dh); border-radius: 12px; box-sizing: border-box;
+    color: #fff; font: 900 calc(var(--dh) * 0.36)/1 system-ui, sans-serif; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+    background:
+      radial-gradient(circle at 50% 15%, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0) 60%),
+      linear-gradient(180deg, rgba(40, 34, 70, 0.55), rgba(12, 10, 26, 0.62));
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.25), 0 3px 10px rgba(0, 0, 0, 0.3);
+    transition: transform 0.07s, background-color 0.07s;
   }
-  #b-pause.on { background: rgba(255, 216, 74, 0.45); }
+  .hb.on { transform: scale(0.9); background: linear-gradient(180deg, rgba(255, 216, 74, 0.55), rgba(255, 170, 40, 0.4)); border-color: #ffe27a; }
+  #b-pause { right: calc(var(--er) - 4px); }
+  #b-retry { right: calc(var(--er) - 4px + var(--dh) + 8px); font-size: calc(var(--dh) * 0.48); }
+
+  @media (prefers-reduced-motion: reduce) {
+    #b-super.show, #b-super.ready, #b-super::before, #loader::before, #loader::after { animation: none; }
+  }
 
   #rotate {
     display: none; position: fixed; inset: 0; z-index: 30; background: #0a0812; color: #ffd84a;
@@ -90,12 +227,15 @@
 <div id="touch" aria-hidden="true">
   <div class="zone" id="z-move"></div>
   <div class="zone" id="z-jump"></div>
-  <div class="tb" id="b-left">&#9664;</div>
-  <div class="tb" id="b-right">&#9654;</div>
-  <div class="tb" id="b-down">&#9660;</div>
-  <div class="tb" id="b-act"><small id="b-act-label">POWER</small></div>
-  <div class="tb" id="b-jump">&#9650;</div>
-  <div id="b-pause">&#10073;&#10073;</div>
+  <div id="touch-nub"></div>
+  <div class="tb" id="b-left"><span>&#9664;</span></div>
+  <div class="tb" id="b-right"><span>&#9654;</span></div>
+  <div class="tb" id="b-down"><span>&#9660;</span></div>
+  <div class="tb show" id="b-act"><small id="b-act-label">POWER</small></div>
+  <div class="tb" id="b-super"><small>SUPER</small></div>
+  <div class="tb" id="b-jump"><span>&#9650;</span></div>
+  <div class="hb" id="b-retry" aria-label="Retry from checkpoint">&#8635;</div>
+  <div class="hb" id="b-pause" aria-label="Pause">&#10073;&#10073;</div>
 </div>
 <div id="rotate">Turn your device sideways to climb! &#8635;</div>
 <noscript><p style="color:#fff;font-family:sans-serif">Mossy's Climb needs JavaScript enabled.</p></noscript>

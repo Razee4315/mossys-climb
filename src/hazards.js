@@ -110,8 +110,8 @@ function hazardContacts() {
   if (p.dead || p.poof > 0) return;
   const cx = p.x + p.w / 2, cy = p.y + p.h / 2;
   const touch = (x, y, r) => Math.abs(cx - x) < r + p.w / 2 - 1 && Math.abs(cy - y) < r + p.h / 2 - 2;
-  for (const s of level.saws) if (touch(s.x, s.y, s.r - 2)) { if (!starOn()) hurtPlayer(s.x); }
-  for (const f of level.firebars) for (const [x, y] of firebarBalls(f, level.time)) if (touch(x, y, 3)) { if (!starOn()) hurtPlayer(x); break; }
+  for (const s of level.saws) if (touch(s.x, s.y, s.r - 2)) { if (!starOn() && !titanOn() && p.swoopT <= 0) hurtPlayer(s.x); }
+  for (const f of level.firebars) for (const [x, y] of firebarBalls(f, level.time)) if (touch(x, y, 3)) { if (!starOn() && !titanOn() && p.swoopT <= 0) hurtPlayer(x); break; }
   const C = level.chaser;
   if (C && C.active && p.x < C.x + 6) killPlayer('saw');
 }
@@ -127,8 +127,10 @@ function explode(x, y, r = 30) {
   for (let i = 0; i < 12; i++) addParticle(x + rand(-10, 10), y + rand(-10, 10), { vx: rand(-30, 30), vy: rand(-50, -10), col: pick(['#5a5470', '#7a7090', '#3a3448']), life: rand(0.6, 1.1), size: 3, g: -30, drag: 1.5 });
   const p = player;
   if (!p.dead && Math.hypot(p.x + 5 - x, p.y + 7 - y) < r + 4 && !starOn()) hurtPlayer(x);
-  for (const e of enemies) if (e.alive && e.type !== 'boss' && Math.hypot(e.x + e.w / 2 - x, e.y + e.h / 2 - y) < r + 6) {
-    if (e.type === 'bomb' && e.state !== 'lit') { e.state = 'lit'; e.t = 0.25; } else if (e.type !== 'bomb') killEnemy(e, 'blast');
+  for (const e of enemies) if (e.alive && Math.hypot(e.x + e.w / 2 - x, e.y + e.h / 2 - y) < r + 10) {
+    if (e.isBoss || e.type === 'boss') { if (typeof damageBoss === 'function') damageBoss(e, 1, true); }
+    else if (e.type === 'bomb' && e.state !== 'lit') { e.state = 'lit'; e.t = 0.25; }
+    else if (e.type !== 'bomb') killEnemy(e, 'blast');
   }
   for (const c of level.crumbles) if (c.state !== 'gone' && Math.hypot(c.x + 8 - x, c.y + 8 - y) < r + 10) { c.state = 'gone'; c.t = 6; burst(c.x + 8, c.y + 8, THEMES[level.theme].stone, 8, 70); }
   for (const g of level.collapses) if (g.state === 'idle' && g.cells.some(([cx, cy]) => Math.hypot(cx * TS + 8 - x, cy * TS + 8 - y) < r + 10)) { g.state = 'shake'; g.t = 0.02; }
