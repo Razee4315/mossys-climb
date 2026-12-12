@@ -615,6 +615,7 @@ const OpeningScreen = {
     this.shake = 0;
     this.flash = 0;
     this.played = {};
+    this.begin();
   },
 
   begin() {
@@ -625,8 +626,7 @@ const OpeningScreen = {
   },
 
   finish() {
-    TitleScreen.started = true;
-    TitleScreen.fromOpening = true;
+    Save.data.seenIntro = true; Save.write();
     Screens.now(TitleScreen);
   },
 
@@ -951,15 +951,11 @@ const OpeningScreen = {
       }
     }
 
-    // Logo slam + v2.0.0 subtitle
-    if (this.state === 'play' && t > 7.2) {
-      const k1 = clamp((t - 7.2) / 0.25, 0, 1), k2 = clamp((t - 7.6) / 0.25, 0, 1);
-      if (k2 > 0.6) glow('gold', VW / 2, 50, 56, (k2 - 0.6) * 0.45);
-      Font.draw("MOSSY'S", VW / 2, Math.round(lerp(-30, 22, easeOutBack(k1))), { color: '#a6f27c', align: 'center', outline: '#13261b', scale: 2 });
-      if (k2 > 0) Font.draw('CLIMB', VW / 2, Math.round(lerp(-60, 40, k2 * k2)), { color: '#ffd84a', align: 'center', outline: '#3a2408', scale: 4 });
-      if (t > 8.0) {
-        Font.draw('THE SUMMIT AWAKENS', VW / 2, 74, { color: '#fff4d6', align: 'center', outline: true, alpha: clamp((t - 8) * 3, 0, 1) });
-      }
+    if (t > 7.2) {
+      ctx.save();
+      ctx.translate(0, Math.round(lerp(-90, 8, easeOutBack(clamp((t-7.2)/.56,0,1)))));
+      paintWordmark(ctx,VW/2);
+      ctx.restore();
     }
 
     for (const d of this.dust) {

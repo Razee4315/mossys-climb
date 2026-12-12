@@ -1,10 +1,11 @@
 {
   "name": "mossys-climb",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "A pixel-art platformer about climbing a very tall mountain.",
   "scripts": {
     "build": "node tools/build.js",
+    "test": "node tools/playtest.js",
     "verify": "node tools/verify.js",
     "tauri": "tauri"
   },

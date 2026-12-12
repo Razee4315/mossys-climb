@@ -93,12 +93,21 @@ function respawnAtCheckpoint() {
   const pos = cp ? { x: cp.x + 3, y: cp.y + TS - player.h } : L.spawn;
   placePlayer(pos.x, pos.y);
   player.power = null;
-  player.shield = typeof Save.hasCharm === 'function' && Save.hasCharm('aegis');
-  if (Sound.Music.cur === 'star') Sound.Music.play(level.def.music || THEMES[level.theme].music);
+  player.superT = 0;
+  gemCombo = gemComboT = 0;
+  fx.banners.length = fx.texts.length = fx.particles.length = hudGems.length = 0;
+  fx.shake = fx.flash = 0;
+  PlayScreen.buffered.clear();
+  PlayScreen.introT = 0;
+  iris.cx = pos.x+5; iris.cy = pos.y+7;
+  Sound.sfx('retryBloom');
+  player.shield = PlayScreen.bossRush || Save.hasCharm('aegis');
+  Sound.Music.play(PlayScreen.bossRush ? 'rush' : L.def.music || THEMES[L.theme].music);
   if (Sound.Music.setTempoScale) Sound.Music.setTempoScale(1);
   player.hearts = player.maxHearts;
   player.facing = 1;
   updateCamera(0, true);
+  iris.cx -= cam.x; iris.cy -= cam.y;
 }
 
 // ---------------------------------------------------------------------
@@ -174,8 +183,10 @@ function triggerClimberPower(ix, iy) {
     }
     if (!p.tongue && p.abilCd <= 0) {
       if (ix) p.facing = ix;
-      const dx = ix || p.facing;
-      const dy = iy < 0 ? -0.65 : (iy > 0 && !p.onGround ? 0.5 : -0.18);
+      // Snap to reachable rings ahead unless the player is deliberately aiming down.
+      const ring = iy > 0 ? null : grappleTarget(p);
+      const dx = ring ? ring.x - (p.x+5) : ix || p.facing;
+      const dy = ring ? ring.y - (p.y+6) : iy < 0 ? -0.65 : (iy > 0 && !p.onGround ? 0.5 : -0.18);
       const d = Math.hypot(dx, dy) || 1;
       p.tongue = {
         dx: dx / d, dy: dy / d, len: 6, maxLen: 88, state: 'out',
@@ -377,6 +388,18 @@ function spawnShockwaves(cx, by) {
   }
 }
 
+function grappleTarget(p) {
+  let target = null, distance = 94;
+  for (const ring of level.rings) {
+    const dx = ring.x-p.x-5, dy = ring.y-p.y-6, d = Math.hypot(dx,dy);
+    if (ring.cd > 0 || dx*p.facing < -5 || dy > 18 || d >= distance || d < 2) continue;
+    let clear = true;
+    for (let s=5;s<d;s+=5) if (solidRect(p.x+5+dx*s/d,p.y+6+dy*s/d,2,2)) { clear=false; break; }
+    if (clear) { target=ring; distance=d; }
+  }
+  return target;
+}
+
 function updateTongue(dt) {
   const p = player, Tng = p.tongue, L = level;
   if (!Tng) return;
@@ -385,6 +408,11 @@ function updateTongue(dt) {
     Tng.len += 480 * dt;
     Tng.tx = Tng.ox + Tng.dx * Tng.len;
     Tng.ty = Tng.oy + Tng.dy * Tng.len;
+    for (const orb of L.powerups) {
+      if (!orb.got && Math.hypot(orb.x+6-Tng.tx,orb.y+6-Tng.ty)<12) {
+        orb.got = true; grantPower(orb.kind); Tng.state = 'in'; return;
+      }
+    }
     // Snatch gems & relics along the tongue tip!
     for (const g of L.gems) {
       if (!g.got && !g.mimic && Math.hypot(g.x + 6 - Tng.tx, g.y + 5 - Tng.ty) < 14) {
@@ -762,13 +790,13 @@ function hazardHit(kind) {
   if (!Save.data.settings.assist) p.hearts--;
   Sound.sfx('hurt'); addShake(3); fx.hitstop = 0.06;
   burst(p.x + 5, p.y + 7, kind === 'lava' ? '#ff7a1a' : '#ffffff', 14, 70);
-  if (p.hearts <= 0) { killPlayer(kind); return; }
+  if (p.hearts <= 0 || (Save.data.settings.peril && !Save.data.settings.assist)) { killPlayer(kind); return; }
   p.poof = 0.38; p.poofTarget = p.safe || { x: level.spawn.x, y: level.spawn.y };
   p.vx = p.vy = 0; p.tongue = null;
   floatText(p.x + 5, p.y - 4, '-1 ♥', '#ff4d6d');
 }
 
-function hurtPlayer(fromX, dmg = 1) {
+function hurtPlayer(fromX, dmg = 1, cause = 'hit') {
   const p = player;
   if (p.dead || p.poof > 0 || p.invuln > 0 || starOn() || titanOn() || p.swoopT > 0) return;
   if (p.shield) { popShield(fromX); return; }
@@ -777,7 +805,7 @@ function hurtPlayer(fromX, dmg = 1) {
   if (!Save.data.settings.assist) p.hearts -= dmg;
   Sound.sfx('hurt'); addShake(3); fx.hitstop = 0.07;
   burst(p.x + 5, p.y + 7, '#ff4d6d', 10, 60);
-  if (p.hearts <= 0) { killPlayer('hit'); return; }
+  if (p.hearts <= 0 || (Save.data.settings.peril && !Save.data.settings.assist)) { killPlayer(cause); return; }
   const dir = p.x + 5 < fromX ? -1 : 1;
   p.vx = dir * 150; p.vy = -210; p.invuln = 1.3; p.hurtLock = 0.28;
   p.dashT = 0; p.slam = 0; p.varJump = false; p.rollT = 0; p.tongue = null;
@@ -787,7 +815,8 @@ function hurtPlayer(fromX, dmg = 1) {
 function killPlayer(cause) {
   const p = player;
   if (p.dead) return;
-  p.dead = true; p.deadT = 1.0; p.hearts = 0; p.tongue = null;
+  rememberFall(cause);
+  p.dead = true; p.deadT = 0.79; p.hearts = 0; p.tongue = null;
   if (p.power) endPower(true);
   p.shield = false;
   stats.deaths++; level.deaths++;
@@ -889,7 +918,7 @@ function drawPlayer() {
     ctx.drawImage(silhouetteCached(s, t.f < 0, t.col || p.char.pal.h), Math.round(t.x) - 4, Math.round(t.y) - 4);
   }
   ctx.globalAlpha = 1;
-  if (p.invuln > 0 && !starOn() && !titanOn() && p.swoopT <= 0 && Math.floor(p.invuln * 14) % 2 === 0 && p.poof <= 0) return;
+  if (p.invuln > 0 && !starOn() && !titanOn() && p.swoopT <= 0 && Math.floor(p.invuln * 14) % 2 === 0 && p.poof <= 0) ctx.globalAlpha = .68;
   drawPlayerPowerFx(true);
   if (p.poof <= 0) drawScarf();
   let img = p.poof > 0 ? whiteOf(s, flip) : (flip ? s.f : s.c);
@@ -916,6 +945,7 @@ function drawPlayer() {
     const f = Math.floor(level.time * 24) % 2;
     ctx.fillStyle = '#e8d0ff'; ctx.fillRect(cx - 7 + f * 2, by - 21, 6 - f * 2, 1); ctx.fillRect(cx + 1 - f, by - 21, 6 - f * 2, 1);
   }
+  ctx.globalAlpha = 1;
   drawPlayerPowerFx(false);
 }
 

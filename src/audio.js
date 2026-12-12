@@ -44,6 +44,11 @@ const Sound = (() => {
       }
       waves[name] = ac.createPeriodicWave(re, im);
     }
+    // Rounded reed and wooden mallet partials leave space for the warning chimes.
+    for (const [name, partials] of Object.entries({
+      reed: [0,1,.19,.26,.045,.08,.018,.027],
+      mallet: [0,1,.13,.02,.18,.015,.04],
+    })) waves[name] = ac.createPeriodicWave(new Float32Array(partials.length),new Float32Array(partials));
     Music._start();
   }
 
@@ -157,18 +162,30 @@ const Sound = (() => {
   const lastPlay = Object.create(null);
   const FX = {
     jump: () => {
-      tone({ wave: 'pulse50', f: rand(210, 230), f1: 540, dur: 0.12, vol: 0.08 });
-      tone({ wave: 'triangle', f: 420, f1: 810, dur: 0.065, vol: 0.045 });
+      tone({wave:'reed',f:218,f1:490,dur:.14,vol:.105,attack:.009});
+      tone({wave:'sine',f:421,f1:735,dur:.085,vol:.055,delay:.024});
+      brush(1300,480,.055,.06);
     },
+    lowTell: () => { thud(260,.17,.095); bell(65,.12,.19,.075); },
+    highTell: () => { bell(86,.105,.18); bell(79,.095,.17,.085); },
+    fallingTell: () => { tone({wave:'sine',f:1280,f1:320,dur:.28,vol:.12}); brush(4000,700,.08,.29); },
+    twinTell: () => { bell(70,.12,.14); bell(70,.12,.14,.12); },
+    rollTell: () => { thud(210,.2,.1); thud(285,.16,.12,.085); brush(620,1800,.14,.3); },
+    snap: () => { brush(2200,540,.17,.13); thud(160,.16,.09); },
+    retryBloom: () => { bell(67,.08,.19); bell(74,.085,.2,.055); },
+    opening: () => { arp([79,83,86],.06,'mallet',.12,.25); },
     djump: () => { tone({ wave: 'pulse25', f: 380, f1: 900, dur: 0.12, vol: 0.09 }); tone({ wave: 'triangle', f: 1400, f1: 1800, dur: 0.08, vol: 0.06, delay: 0.03 }); },
     walljump: () => { tone({ wave: 'square', f: 260, f1: 640, dur: 0.1, vol: 0.09 }); noise({ dur: 0.05, vol: 0.06, f: 3000 }); },
     land: () => { thud(rand(95, 115), 0.13, 0.082); brush(1250, 250, 0.13, 0.07); },
     dash: () => { noise({ dur: 0.2, vol: 0.2, type: 'bandpass', f: 2200, f1: 500, q: 1.2 }); tone({ wave: 'square', f: 700, f1: 240, dur: 0.14, vol: 0.06 }); },
     slam: () => { tone({ wave: 'sine', f: 140, f1: 38, dur: 0.32, vol: 0.4 }); noise({ dur: 0.3, vol: 0.25, f: 900, f1: 120 }); },
-    stomp: () => { tone({ wave: 'square', f: 420, f1: 110, dur: 0.12, vol: 0.12 }); noise({ dur: 0.06, vol: 0.1, f: 1800 }); },
-    hurt: () => { tone({ wave: 'square', f: 520, f1: 140, dur: 0.22, vol: 0.12 }); tone({ wave: 'sawtooth', f: 500, f1: 130, dur: 0.22, vol: 0.05 }); },
-    death: () => { tone({ wave: 'square', f: 660, f1: 70, dur: 0.55, vol: 0.13 }); noise({ dur: 0.35, vol: 0.12, f: 1200, f1: 150 }); },
-    gem: (combo = 0) => { const b = 76 + Math.min(combo, 10); tone({ wave: 'triangle', f: N(b), dur: 0.07, vol: 0.14 }); tone({ wave: 'triangle', f: N(b + 5), dur: 0.16, vol: 0.14, delay: 0.06 }); tone({ wave: 'pulse12', f: N(b + 12), dur: 0.1, vol: 0.03, delay: 0.06 }); },
+    stomp: () => { thud(360,.26,.13); brush(900,260,.14,.07); bell(70,.09,.16,.03); },
+    hurt: () => { tone({wave:'reed',f:390,f1:135,dur:.18,vol:.16}); thud(142,.24,.14); },
+    death: () => { arp([74,69,65,62],.07,'mallet',.14,.25); thud(165,.17,.28); },
+    gem: (combo = 0) => {
+      const m = [72,74,76,79,81,84,86,88][Math.min(combo,7)];
+      bell(m,.13,.23); bell(m+12,.054,.17,.055);
+    },
     heart: () => { arp([72, 76, 79, 84], 0.06, 'triangle', 0.14, 0.14); bell(84, 0.055, 0.25, 0.18); },
     checkpoint: () => { arp([72, 76, 79, 84, 88], 0.07, 'pulse25', 0.085, 0.14); bell(76, 0.09, 0.37, 0.28); },
     spring: () => { tone({ wave: 'sine', f: 180, f1: 920, dur: 0.28, vol: 0.2 }); tone({ wave: 'triangle', f: 360, f1: 1400, dur: 0.18, vol: 0.06 }); },
@@ -178,12 +195,12 @@ const Sound = (() => {
     alarm: () => { for (let i = 0; i < 4; i++) tone({ wave: 'pulse50', f: i % 2 ? 680 : 830, f1: i % 2 ? 650 : 890, dur: 0.14, vol: 0.07, delay: i * 0.16 }); },
     nope: () => { tone({ wave: 'triangle', f: 700, f1: 260, dur: 0.18, vol: 0.16 }); tone({ wave: 'triangle', f: 260, f1: 760, dur: 0.18, vol: 0.16, delay: 0.18 }); },
     move: () => bell(81, 0.065, 0.045),
-    select: () => { tone({ wave: 'pulse25', f: 660, f1: 1320, dur: 0.085, vol: 0.075 }); bell(88, 0.045, 0.12, 0.04); },
+    select: () => { bell(76,.09,.19); bell(83,.08,.21,.065); },
     back: () => { tone({ wave: 'pulse50', f: 660, f1: 330, dur: 0.1, vol: 0.065 }); thud(330, 0.04, 0.052); },
     pause: () => arp([79, 72], 0.07, 'triangle', 0.12, 0.1),
     clear: () => { arp([72, 76, 79, 84], 0.09, 'square', 0.08, 0.16); tone({ wave: 'square', f: N(88), dur: 0.5, vol: 0.08, delay: 0.38 }); tone({ wave: 'triangle', f: N(48), dur: 0.8, vol: 0.18, delay: 0.38 }); },
     screech: () => { tone({ wave: 'sawtooth', f: 900, f1: 1500, dur: 0.45, vol: 0.08 }); noise({ dur: 0.4, vol: 0.08, type: 'highpass', f: 3000 }); },
-    bosshit: () => { tone({ wave: 'square', f: 240, f1: 50, dur: 0.35, vol: 0.18 }); noise({ dur: 0.3, vol: 0.2, f: 2400, f1: 200 }); },
+    bosshit: () => { thud(180,.42,.36); brush(2600,380,.23,.27); arp([55,62,67],.038,'reed',.13,.21); },
     explode: () => { noise({ dur: 0.8, vol: 0.4, f: 1400, f1: 60 }); tone({ wave: 'sine', f: 100, f1: 28, dur: 0.7, vol: 0.35 }); },
     thunder: () => { noise({ dur: 0.08, vol: 0.3, type: 'highpass', f: 2500 }); noise({ dur: 1.3, vol: 0.38, f: 1800, f1: 90, delay: 0.04 }); },
     zap: () => { tone({ wave: 'pulse12', f: 1450, f1: 780, dur: 0.05, vol: 0.055 }); brush(3900, 1800, 0.085, 0.023); },
@@ -304,10 +321,10 @@ const Sound = (() => {
     none: { k: '', s: '', h: '' },
   };
   const SONGS = {
-    title: { bpm: 96, key: 60, scale: 'major', prog: [0, 5, 3, 4, 0, 5, 3, 4], drums: 'light', bass: 'pulse', arp: true,
-      mel: '5 - 3 - 5 6 5 - | 6 - 1^ - 6 5 3 - | 4 - 6 - 1^ - 6 - | 5 - - - 2 3 4 - | 5 - 3 - 5 6 5 - | 6 - 1^ - 2^ 1^ 6 - | 4 - 6 - 5 - 4 3 | 2 - - - 1 - - -' },
-    meadow: { bpm: 128, key: 67, scale: 'major', prog: [0, 3, 4, 0, 5, 3, 4, 4], drums: 'march', bass: 'walk', arp: true,
-      mel: '1 . 3 . 5 . 3 5 | 4 . 6 . 1^ - 6 . | 5 . 7 . 2^ - 7 5 | 1^ - - - 5 . 3 . | 6 . 5 . 6 . 1^ . | 4 . 3 . 4 . 6 . | 5 . 4 . 3 . 2 . | 5v - 6v - 7v - 2 .' },
+    title: { bpm: 94, key: 62, scale: 'major', prog: [0,2,3,4,5,2,3,4], drums: 'soft', bass: 'long', voice:'mallet', arp: true,
+      mel: '3 - 5 6 - 5 . 3 | 2 - 3 - 5 - . . | 6 - 1^ 2^ - 1^ 6 . | 5 - - - . 2 3 5 | 6 - 5 3 - 2 1 . | 3 - 2 - 5v - . . | 4 - 3 2 - 1 6v . | 2 - - - . . 1 2' },
+    meadow: { bpm: 119, key: 62, scale: 'major', prog: [0,4,5,3,0,2,3,4], drums: 'light', bass: 'walk', voice:'reed', arp: true,
+      mel: '3 . 5 6 - 5 . 3 | 2 - 5v . 2 . 3 5 | 6 . 1^ 2^ - 1^ 6 . | 5 - 4 . 3 - . . | 1 2 3 . 5 - 3 . | 2 3 5 . 7 - 5 . | 6 . 5 4 - 3 2 . | 5v - . 6v 7v . 1 2' },
     forest: { bpm: 104, key: 64, scale: 'minor', prog: [0, 5, 2, 6, 0, 5, 3, 4], drums: 'soft', bass: 'pulse', arp: true,
       mel: '1 . 3 . 5 - 4 3 | 3 - 1 . 6v - . . | 3 . 5 . 7 - 6 5 | 5 - 4 - 2 - . . | 1^ . 7 . 5 - 3 . | 4 . 3 . 1 - . . | 4 . 6 . 1^ - 7 6 | 5 - - - 7v - . .' },
     cave: { bpm: 88, key: 62, scale: 'minor', prog: [0, 5, 0, 4, 0, 5, 3, 4], drums: 'soft', bass: 'long', arp: false,
@@ -334,7 +351,7 @@ const Sound = (() => {
       mel: '1 - . 3 6 - 5 . | 4 . 6 - 1^ - 6 . | 5 - 3 . 2 . 1 . | 7v - . 2 4 - . . | 3 . 5 7 2^ - 7 . | 6 - 4 . 3 . 4 . | 2 . 4 . 6 - 5 . | 3 - 2 . 1 - - .' },
     crystal: { bpm: 108, key: 65, scale: 'lydian', beats: 3, prog: [0, 1, 4, 0, 5, 1, 4, 0], drums: 'waltz', bass: 'long', arp: true, voice: 'sine',
       mel: '3 - 5 7 1^ - | 4 - 6 1^ 2^ - | 7 - 5 . 2 - | 3 - - 4 5 . | 6 - 1^ 3^ 2^ - | 4^ - 2^ 6 4 . | 7 - 5 2 7v . | 1 - - - . .' },
-    miniboss: { bpm: 152, key: 62, scale: 'minor', prog: [0, 0, 5, 6, 0, 3, 5, 4], drums: 'rock', bass: 'octave', arp: true, voice: 'sawtooth',
+    miniboss: { bpm: 152, key: 62, scale: 'minor', prog: [0, 0, 5, 6, 0, 3, 5, 4], drums: 'rock', bass: 'octave', arp: true, voice: 'reed',
       mel: '1 . 5v 1 3 . 2 1 | 1 . 3 4 5 - . 5 | 6 . 1^ 6 3 . 1 . | 7v 2 4 . 2 - . . | 1^ . 5 1^ 3^ . 2^ 1^ | 4 . 6 1^ 4^ - 1^ . | 6 5 3 . 6 . 5 3 | 2 - 5v . 2 3 2 .' },
     shop: { bpm: 102, key: 60, scale: 'major', prog: [0, 5, 1, 4, 2, 5, 3, 4], drums: 'light', bass: 'walk', arp: false, voice: 'triangle',
       mel: '3 - . 5 6 . 5 3 | 1 - 6v . 1 . 3 . | 4 . 6 . 5 4 2 . | 7v - . 2 5 - . . | 5 . 3 5 7 . 5 . | 6 - 3 . 1 . 6v . | 4 . 6 1^ 6 - 4 . | 2 - 7v . 2 . 5v .' },
@@ -378,7 +395,7 @@ const Sound = (() => {
       }
     }
     const quiet = song.drums === 'soft' || song.drums === 'waltz';
-    const voice = song.voice || (quiet ? 'triangle' : song.drums === 'fast' ? 'sawtooth' : 'pulse50');
+    const voice = song.voice || (quiet ? 'triangle' : song.drums === 'fast' ? 'pulse25' : 'reed');
     return { steps, barSteps, lead, bass, arp: arpN, chords, voice, quiet, pad: song.drums !== 'fast',
       drums: DRUMS[song.drums], stepDur: 60 / song.bpm / 4 };
   }
@@ -431,12 +448,12 @@ const Sound = (() => {
       const ds = s % song.barSteps, bar = Math.floor(s / song.barSteps), D = song.drums;
       const L = song.lead[s], B = song.bass[s], A = song.arp[s];
       if (L) {
-        tone({ wave: song.voice, f: N(L.m), dur: L.len * sd * 0.91, vol: 0.13, attack: 0.012,
+        tone({ wave: song.voice, f: N(L.m), dur: L.len * sd * 0.91, vol: 0.117, attack: 0.012,
           cutoff: song.quiet ? 3000 : 3400, sustain: true, vibrato: true, bus, at: t });
-        if (song.voice === 'sine') tone({ wave: 'sine', f: N(L.m) * 2.71, dur: sd * 1.4, vol: 0.036, bus, at: t });
+        if (song.voice === 'mallet' || song.voice === 'sine') tone({ wave: 'sine', f: N(L.m) * 2.71, dur: sd * 1.4, vol: 0.036, bus, at: t });
       }
       if (B) tone({ wave: 'triangle', f: N(B.m), dur: B.len * sd * 0.86, vol: 0.24, cutoff: 1050, sustain: true, bus, at: t });
-      if (A) tone({ wave: 'triangle', f: N(A.m), dur: sd * A.len * 0.86, vol: ds % 4 ? 0.05 : 0.065, bus, at: t });
+      if (A) tone({ wave: 'mallet', f: N(A.m), dur: sd * A.len * 0.86, vol: ds % 4 ? 0.05 : 0.065, bus, at: t });
       if (song.pad && ds === 0) {
         for (const m of song.chords[bar]) {
           tone({ wave: 'pulse50', f: N(m - 12), dur: sd * song.barSteps * 0.85, vol: 0.025,
@@ -451,7 +468,7 @@ const Sound = (() => {
         noise({ dur: 0.125, vol: 0.19, type: 'bandpass', f: 2900, f1: 1400, bus, at: t });
         tone({ wave: 'triangle', f: 205, f1: 125, dur: 0.083, vol: 0.11, bus, at: t });
       }
-      if (D.h[ds] === 'x') noise({ dur: ds % 4 === 2 ? 0.065 : 0.03, vol: ds % 2 ? 0.043 : 0.064,
+      if (D.h[ds] === 'x') noise({ dur: ds % 4 === 2 ? 0.065 : 0.03, vol: ds % 2 ? 0.03 : 0.043,
         type: 'highpass', f: 5500, bus, at: t });
       // A pickup at bar four becomes a three-tom turnaround at bar eight.
       const left = song.barSteps - ds;

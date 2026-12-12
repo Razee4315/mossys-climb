@@ -102,6 +102,7 @@ function parseLevel(idx) {
 
   L.signs.sort((a, b) => (def.vertical ? b.y - a.y || a.x - b.x : a.x - b.x || a.y - b.y));
   L.signs.forEach((s) => (s.text = (def.signs || [])[signI++] || '...'));
+  for (const [x,y] of def.extraGems || []) L.gems.push({id:gemI++,x:x*TS+2,y:y*TS+3,got:false,bob:x*.7});
   L.gemTotal = gemI;
   L.grid0 = L.grid.slice();
   L.platforms = L.platforms.map((p) => buildPlatform(L, p));
@@ -110,6 +111,7 @@ function parseLevel(idx) {
   L.crushers = L.crushers.map(({ tx, ty }) => ({ x: tx * TS, y: ty * TS, y0: ty * TS, w: 32, h: 32, state: 'idle', t: 0, vy: 0 }));
   L.stals = L.stals.map((s) => ({ ...s, x0: s.x, y0: s.y, state: 'idle', t: 0, vy: 0 }));
   L.events = (def.events || []).map((e) => ({ ...e, fired: false }));
+  setupTricks(L);
   setupHazards(L);
   return L;
 }
@@ -279,6 +281,11 @@ function hazardAt(x, y, w, h) {
 function resetDynamic(first = false) {
   const L = level;
   L.grid.set(L.grid0);
+  L.activeSign = null;
+  for (const g of L.gems) {
+    if (!g.pulled || g.got) continue;
+    g.x=g.startX; g.y=g.startY; g.pulled=false;
+  }
   for (const c of L.crumbles) { c.state = 'idle'; c.t = 0; c.touched = false; }
   for (const c of L.collapses) { c.state = 'idle'; c.t = 0; }
   for (const p of L.platforms) { p.x = p.x0; p.y = p.y0; p.dir = p.axis === 'x' ? 1 : -1; p.pause = 0; p.remX = p.remY = 0; }
@@ -290,7 +297,11 @@ function resetDynamic(first = false) {
   for (const b of L.boosts) b.cd = 0;
   L.rocks = []; L.boulders = []; L.popSpikes = []; L.projectiles = []; L.blasts = []; L.bubbles = [];
   fx.arcs = [];
+  resetTricks(L);
   resetHazards(L);
+  for (const o of L.powerups) o.got = false;
+  for (const h of L.hearts) h.got = false;
+  if (L.def.isBossLevel) { L.finish = null; L.dawnGem = null; L.sunrise = 0; }
   L.weather = { ...L.weather0, gust: null, bolts: [] };
   L.darkTarget = THEMES[L.theme].darkness;
   cam.lock = null; L.arena = null;
@@ -592,11 +603,11 @@ function updateWeather(dt) {
     if (W.gust) {
       W.gust.t -= dt;
       if (W.gust.t < 1.6 && W.gust.t > 0) { W.gust.active = true; }
-      if (W.gust.t <= 0) { W.gust = null; W.gustT = rand(5, 9); }
+      if (W.gust.t <= 0) { W.gust = null; W.gustT = 5 + level.encounterRandom()*4; }
     } else {
       W.gustT -= dt;
       if (W.gustT <= 0) {
-        const dir = Math.random() < 0.5 ? -1 : 1;
+        const dir = level.encounterRandom() < 0.5 ? -1 : 1;
         W.gust = { dir, t: 2.4, active: false };
         banner(dir > 0 ? 'GUST  ▶▶' : '◀◀  GUST', '#bfe4ff', 1.2);
         Sound.sfx('gust');
@@ -606,8 +617,8 @@ function updateWeather(dt) {
   {
     W.boltT -= dt;
     if (W.lightning && W.boltT <= 0 && !player.dead) {
-      W.boltT = rand(2.6, 4.2);
-      const bx = clamp(player.x + player.w / 2 + pick([-48, -24, 0, 0, 24, 48]) + rand(-6, 6), 8, level.w * TS - 8);
+      W.boltT = 2.6 + level.encounterRandom()*1.6;
+      const bx = clamp(player.x + player.w / 2 + pick2([-48, -24, 0, 0, 24, 48],level.encounterRandom()) + level.encounterRandom()*12 - 6, 8, level.w * TS - 8);
       W.bolts.push({ x: bx, ground: groundYAt(bx, player.y), t: 0.9, strike: 0 });
     }
     for (let i = W.bolts.length - 1; i >= 0; i--) {
@@ -618,7 +629,7 @@ function updateWeather(dt) {
         if (b.t <= 0) {
           b.strike = 0.25; Sound.sfx('thunder'); addShake(4); fx.flash = 0.35; fx.flashCol = '#e8f0ff';
           burst(b.x, b.ground, '#ffffaa', 18, 110);
-          if (!player.dead && Math.abs(player.x + player.w / 2 - b.x) < 10 && player.y < b.ground) hurtPlayer(b.x);
+          if (!player.dead && Math.abs(player.x + player.w / 2 - b.x) < 10 && player.y < b.ground) hurtPlayer(b.x, 1, 'bolt');
           for (const e of enemies) if (e.alive && !e.isBoss && Math.abs(e.x + e.w / 2 - b.x) < 10 && e.y < b.ground) killEnemy(e, 'zap');
         }
       } else {
@@ -646,7 +657,7 @@ function updateEvents(dt) {
     ev.left -= dt; ev.tick -= dt; addShake(1.2);
     if (ev.tick <= 0) {
       ev.tick = ev.every || 0.5;
-      const tx = Math.floor((player.x + player.vx * 0.5) / TS) + randi(-6, 6);
+      const tx = Math.floor((player.x + player.vx * 0.5) / TS) + Math.floor(level.encounterRandom()*13)-6;
       let ty = Math.floor(player.y / TS);
       while (ty > 0 && !isSolidT(tileAt(tx, ty - 1)) && player.y - ty * TS < VH * 0.7) ty--;
       if (!isSolidT(tileAt(tx, ty))) spawnRock(tx * TS + 8, ty * TS + 2, 0.7);
@@ -707,12 +718,13 @@ function fireEvent(ev) {
       const a = marks(ev.from || 'q')[0], b = marks(ev.to || 'p')[0];
       const aw = b.x + TS - a.x, ah = b.y + TS - a.y;
       L.arena = { x: a.x, y: a.y, w: aw, h: ah };
-      cam.lock = { x: a.x - Math.max(0, VW - aw) / 2, y: a.y, w: Math.max(VW, aw), h: Math.max(VH, ah) };
+      cam.lock = { x: a.x - Math.max(0, VW - aw) / 2, y: a.y + 20, w: Math.max(VW, aw), h: Math.max(VH, ah) };
       L.gates = marks(ev.gate || 'g').map((m) => ({ x: m.x, y: m.y, closed: true }));
       Sound.sfx('slam'); addShake(4);
       const boss = enemies.find((e) => e.isBoss || e.type === 'boss');
       const track = ev.music || (boss && boss.type === 'boss' ? 'boss' : 'miniboss');
-      Sound.Music.play(track);
+      L.projectiles.length=0;
+      Sound.Music.play(PlayScreen.bossRush ? 'rush' : track);
       if (boss) boss.awake = true;
       break;
     }
@@ -838,11 +850,14 @@ function updateCamera(dt, snap = false) {
   const p = player;
   const speed = Math.abs(p.vx);
   const lookTarget = p.facing * (speed > 40 ? 40 : 22);
-  cam.look = approach(cam.look, lookTarget, 90 * dt);
+  cam.look = snap ? lookTarget : approach(cam.look, lookTarget, 120 * dt);
+  if (snap) cam.lookDown = cam.shakeX = cam.shakeY = 0;
   if (p.onGround && Input.held.down && !p.dead) cam.lookDown = Math.min(1, cam.lookDown + dt * 1.5); else cam.lookDown = Math.max(0, cam.lookDown - dt * 4);
   let tx = p.x + p.w / 2 - VW / 2 + cam.look;
   let ty = p.y + p.h / 2 - VH / 2 - 12 + cam.lookDown * 56;
-  if (p.vy > 200) ty += 30;
+  // Keep short hops inside the frame without bobbing the horizon.
+  if (!snap && !p.onGround && !level.def.vertical && !cam.lock) ty = clamp(cam.y, ty-15, ty+34);
+  if (p.vy > 200) ty += 20;
   const b = camBounds();
   tx = b.x1 < b.x0 ? (b.x0 + b.x1) / 2 : clamp(tx, b.x0, b.x1);
   ty = b.y1 < b.y0 ? (b.y0 + b.y1) / 2 : clamp(ty, b.y0, b.y1);

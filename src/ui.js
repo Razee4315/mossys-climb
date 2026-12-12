@@ -211,18 +211,19 @@ class Menu {
   }
 }
 
-function panel(x, y, w, h, border = '#4ae0ff', a = 0.86) {
-  ctx.fillStyle = `rgba(16,12,28,${a})`; ctx.fillRect(x, y, w, h);
-  ctx.fillStyle = border; ctx.fillRect(x + 1, y, w - 2, 1); ctx.fillRect(x + 1, y + h - 1, w - 2, 1); ctx.fillRect(x, y + 1, 1, h - 2); ctx.fillRect(x + w - 1, y + 1, 1, h - 2);
-  ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fillRect(x + 1, y + 1, w - 2, 1);
+function panel(x, y, w, h, border = '#82dbc9', a = 0.9) {
+  pixelBox(ctx,x,y+2,w,h,INK,3);
+  pixelBox(ctx,x,y,w,h,mixColor(INK,border,.64),3);
+  pixelBox(ctx,x+1,y+1,w-2,h-2,'#112938',2);
+  ctx.fillStyle = 'rgba(5,16,34,' + (a * .46) + ')'; ctx.fillRect(x+2,y+3,w-4,h-5);
+  ctx.fillStyle = border; ctx.fillRect(x+4,y,Math.min(16,w-8),1);
 }
 function hint(text) { Font.draw(text, VW / 2, VH - 11, { color: '#a8a0c0', align: 'center', outline: true }); }
 function button(label, x, y, w, onClick, col = '#ffffff', h = 13) {
   const pt = Input.pointer;
   const hover = pt.active && rectHit(pt.x, pt.y, 1, 1, x, y, w, h);
-  ctx.fillStyle = hover ? 'rgba(255,216,74,0.25)' : 'rgba(16,12,28,0.78)'; ctx.fillRect(x, y, w, h);
-  ctx.fillStyle = hover ? '#ffd84a' : 'rgba(255,255,255,0.12)'; ctx.fillRect(x, y, w, 1);
-  ctx.fillStyle = hover ? '#ffd84a' : '#6a6090'; ctx.fillRect(x, y + h - 1, w, 1);
+  pixelBox(ctx,x,y,w,h,hover?'#ffd661':'#0e2c3e',2);
+  pixelBox(ctx,x+1,y+1,w-2,h-3,hover?'#52432d':'#1c4052',1);
   Font.draw(label, x + w / 2, y + Math.floor((h - 7) / 2), { color: hover ? '#ffd84a' : col, align: 'center', outline: true });
   if (hover && pt.clicked) { pt.clicked = false; Sound.sfx('select'); onClick(); }
 }
@@ -269,14 +270,14 @@ const MenuBG = {
 //  Title
 // ---------------------------------------------------------------------
 const TitleScreen = {
-  started: false, t: 0, hops: new Array(10).fill(0), hopV: new Array(10).fill(0), msg: null,
+  t: 0,
   enter() {
-    this.t = 0; this.msg = null;
+    this.t = 0;
     const D = () => Save.data;
     this.menu = new Menu([
       { icon: '▲', col: '#7aff9a', label: () => (D().levels[0] && D().levels[0].done ? 'CONTINUE CLIMB' : 'START CLIMB'),
         badge: () => (D().levels[0] && D().levels[0].done ? { text: `LV ${Math.min(D().unlocked, LEVELS.length)}`, color: '#7aff9a' } : null),
-        act: () => { if (!D().seenIntro) Screens.go(StoryScreen, 'intro'); else Screens.go(MapScreen); } },
+        act: () => { if (D().levels[0]?.done) Screens.go(MapScreen); else Screens.go(PlayScreen, 0); } },
       { icon: '♥', col: '#ff7aa8', label: 'CLIMBERS',
         badge: () => ({ text: `${CHARACTERS.filter((c) => charUnlocked(c)).length}/${CHARACTERS.length}`, color: '#ffb0d0' }),
         act: () => Screens.go(CharScreen, TitleScreen) },
@@ -284,80 +285,70 @@ const TitleScreen = {
         badge: () => (D().wallet > 0 ? { text: `◆ ${D().wallet}`, color: '#4ae0ff' } : null),
         act: () => Screens.go(ShopScreen, TitleScreen) },
       { icon: '☠', col: '#ff5a7a', label: 'BOSS RUSH',
-        badge: () => (D().bossRushBest ? { text: `⏱ ${formatTime(D().bossRushBest, false)}`, color: '#ffb0c0' } : { text: 'NEW!', color: '#ff5a7a' }),
+        badge: () => (D().bossRushBest ? { text: `⏱ ${formatTime(D().bossRushBest, false)}`, color: '#ffb0c0' } : null),
         act: () => this.bossRush() },
       { icon: '🏆', col: '#ffd84a', label: 'TROPHIES',
         badge: () => ({ text: `${trophyCount()}/${TROPHIES.length}`, color: '#ffe680' }),
         act: () => Screens.go(TrophyScreen, TitleScreen) },
       { icon: '*', col: '#c8c0ff', label: 'OPTIONS', act: () => Screens.go(OptionsScreen, TitleScreen) },
     ]);
-    if (this.started) Sound.Music.play('title');
-    this.menuT = this.fromOpening ? 0 : 1; this.fromOpening = false;
+    Sound.Music.play('title');
     this.exitT = 0;
   },
   bossRush() {
-    if (typeof PlayScreen.startBossRush === 'function') { Sound.init(); PlayScreen.startBossRush(); }
-    else { this.msg = { text: 'BOSS RUSH IS NOT READY YET', t: 2 }; Sound.sfx('nope'); }
+    Sound.init(); PlayScreen.startBossRush();
   },
   update(dt) {
     this.t += dt;
-    if (!this.started) { Screens.now(OpeningScreen); return; }
-    this.menuT = Math.min(1, this.menuT + dt * 3);
+
+
     this.exitT = Math.max(0, this.exitT - dt);
-    if (this.msg) { this.msg.t -= dt; if (this.msg.t <= 0) this.msg = null; }
     if (Input.pressed.back && IS_APP) {
       if (this.exitT > 0) { exitApp(); return; }
       this.exitT = 2; Sound.sfx('back');
     }
     const pt = Input.pointer;
+    if (Input.pressed.action) { Screens.go(OpeningScreen); return; }
+    if (Input.pressed.super) { Screens.go(HowToScreen,TitleScreen); return; }
     // the ? HELP corner button
     if (pt.clicked && rectHit(pt.x, pt.y, 1, 1, VW - 46, 2, 44, 16)) { pt.clicked = false; Sound.sfx('select'); Screens.go(HowToScreen, TitleScreen); return; }
-    // poke a climber on the grass and it hops
-    if (pt.clicked) {
-      this.climbers().forEach((c, i) => {
-        const x = this.climberX(i);
-        if (pt.clicked && rectHit(pt.x, pt.y, 1, 1, x - 2, VH - 42, 22, 24)) { pt.clicked = false; this.hopV[i] = -rand(190, 230); Sound.sfx('jump'); }
-      });
+    if (pt.clicked && pt.x > VW - 105 && pt.x < VW - 48 && pt.y < 21) {
+      pt.clicked = false; Screens.go(OpeningScreen); return;
     }
     this.menu.update(dt);
-    for (let i = 0; i < this.hops.length; i++) {
-      this.hopV[i] += 700 * dt; this.hops[i] += this.hopV[i] * dt;
-      if (this.hops[i] >= 0) { this.hops[i] = 0; this.hopV[i] = Math.random() < 0.012 ? -rand(140, 200) : 0; }
-    }
   },
-  climbers() { return CHARACTERS.filter((c) => charUnlocked(c)).slice(0, 10); },
-  climberX(i) { return i < 5 ? 8 + i * 21 : VW - 26 - (i - 5) * 21; },
   render() {
-    MenuBG.draw(STEP);
-    // the climbers you have met so far, hopping about on the grass
-    this.climbers().forEach((c, i) => {
-      const F = ART.chars[c.id];
-      const s = this.hops[i] < 0 ? F.jump : F.idle[Math.floor(this.t * 2 + i) % 2];
-      const x = this.climberX(i);
-      ctx.fillStyle = 'rgba(10,6,18,0.25)'; ctx.fillRect(x + 4, VH - 21, 10, 2);
-      drawClimber(s, x, VH - 20 - 18 + Math.round(this.hops[i]), 1, c.id === Save.data.char ? Save.data.hat : null, i >= 5);
+    Valley.draw(this.t);
+    const cx = Math.round(VW * .263), x = cx - 68;
+    pixelBox(ctx, x, 94, 136, 104, '#0b2332ed', 5);
+    pixelBox(ctx, x+1, 95, 134, 101, '#214556', 4);
+    pixelBox(ctx, x+2, 96, 132, 99, '#112e3c', 4);
+    this.menu.rects = this.menu.items.map((it, i) => {
+      const sel = this.menu.sel === i, y = 98+i*16;
+      const text = sel ? INK : '#fffbe3';
+      if (sel) {
+        pixelBox(ctx,x+4,y-1,128,16,'#c5752d');
+        pixelBox(ctx,x+4,y-1,128,14,'#ffda60');
+        ctx.fillStyle = '#fff9ac'; ctx.fillRect(x+7,y,122,1);
+      }
+      Font.draw(it.icon,x+11,y+3,{color:sel?INK:it.col,shadow:false});
+      Font.draw(uiVal(it.label),x+25,y+3,{color:text,shadow:false});
+      const badge = it.badge?.();
+      if (badge || sel) Font.draw(badge?.text || '▶',x+124,y+3,{align:'right',color:sel?INK:badge.color,shadow:false});
+      return {x,y:y-2,w:136,h:16};
     });
-    // logo
-    const bob = Math.round(Math.sin(this.t * 2) * 2);
-    Font.draw("MOSSY'S", VW / 2, 6 + bob, { color: '#a6f27c', align: 'center', outline: '#13261b', scale: 2 });
-    Font.draw('CLIMB', VW / 2, 22 + bob, { color: '#ffd84a', align: 'center', outline: '#3a2408', scale: 4 });
-    Font.draw('A VERY TALL ADVENTURE', VW / 2, 55, { color: '#ffffff', align: 'center', outline: true });
-    // progress badges, top-left
+    button(touchUI()?'▶ STORY':keyName('action')+' STORY',VW-105,5,55,()=>Screens.go(OpeningScreen),'#fff6bf',14);
+    button(touchUI()?'? HELP':keyName('super')+' HELP',VW-46,5,42,()=>Screens.go(HowToScreen, TitleScreen),'#fff6bf',14);
     const D = Save.data;
-    statPill(4, 4, `★ ${Save.totalStars()}/${LEVELS.length * 3}`, '#ffd84a', 62);
-    statPill(4, 17, `👑 ${Save.totalRelics()}/${relicTotal()}`, '#ffe680', 62);
-    statPill(4, 30, `◆ ${D.wallet}`, '#4ae0ff', 62);
-    // help corner button
-    button('? HELP', VW - 46, 4, 42, () => Screens.go(HowToScreen, TitleScreen), '#c8c0d8', 12);
-    // main menu
-    const off = Math.round((1 - easeOutCubic(this.menuT)) * 150);
-    const pw = 184, px = Math.round(VW / 2 - pw / 2), py = 66 + off;
-    panel(px, py, pw, 100, '#ffd84a', 0.74);
-    this.menu.render(VW / 2, py + 7, { mode: 'pill', gap: 15, rowH: 13, hitW: pw - 10 });
-    if (this.exitT > 0) Font.draw('PRESS BACK AGAIN TO EXIT', VW / 2, VH - 11, { color: '#ffd84a', align: 'center', outline: true });
-    else if (this.msg) Font.draw(this.msg.text, VW / 2, VH - 11, { color: '#ff9a6a', align: 'center', outline: true });
-    else if (!touchUI()) hint('▲▼ CHOOSE   ' + keyName('confirm') + ' SELECT');
-    Font.draw('V' + APP_VERSION, VW - 5, VH - 10, { color: '#ffffff', align: 'right', alpha: 0.45 });
+    if (D.wallet || Save.totalStars() || Save.totalRelics()) {
+      const tx = Math.round(VW*.74);
+      pixelBox(ctx,tx-67,184,134,17,'#0b2332ed');
+      Font.draw('★ '+Save.totalStars()+'/'+LEVELS.length*3,tx-60,189,{color:'#ffdb61'});
+      Font.draw('👑 '+Save.totalRelics()+'/'+relicTotal(),tx-14,189,{color:'#ffe6a1'});
+      Font.draw('◆ '+D.wallet,tx+60,189,{align:'right',color:'#77edff'});
+    }
+    if (this.exitT > 0) hint('PRESS BACK AGAIN TO EXIT');
+    else if (!touchUI()) Font.draw('▲▼ CHOOSE   '+keyName('confirm')+' SELECT',cx,204,{color:'#cbeae0',align:'center',outline:INK});
   },
 };
 
@@ -664,7 +655,7 @@ const MapScreen = {
 };
 const _gemTotals = {};
 function parseLevelGemTotal(i) {
-  if (_gemTotals[i] == null) _gemTotals[i] = LEVELS[i].map.join('').split('').filter((c) => c === '*' || c === 'M').length;
+  if (_gemTotals[i] == null) _gemTotals[i] = (LEVELS[i].extraGems?.length || 0) + LEVELS[i].map.join('').split('').filter((c) => c === '*' || c === 'M').length;
   return _gemTotals[i];
 }
 
@@ -813,8 +804,7 @@ const CharScreen = {
     });
     // big preview with a soft accent glow
     const F = ART.chars[c.id];
-    const frames = [F.idle[0], F.idle[1], F.run[0], F.run[1], F.run[2], F.run[3], F.jump, F.fall];
-    const s = frames[Math.floor(this.t * 6) % frames.length];
+    const s = this.t%4 > 3.85 ? F.blink : F.idle[Math.floor(this.t*2)%2];
     const bx = 40 + this.slide * 30, by = 60;
     if (open) {
       const acc = c.accent || '#ffd84a', pulse = 1 + Math.sin(this.t * 3) * 0.06;
@@ -822,7 +812,9 @@ const CharScreen = {
       ctx.globalAlpha = 1;
     }
     ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(bx + 10, by + 72, 52, 5);
-    if (open) drawClimber(s, bx, by, 4, Save.data.hat);
+    if (open && c.id === 'mossy' && !Save.data.hat && Valley.frog) {
+      ctx.drawImage(Valley.frog[this.t%4>3.85?1:0],Math.round(bx-10),51,92,92);
+    } else if (open) drawClimber(s, bx, by, 4, Save.data.hat);
     else ctx.drawImage(silhouetteCached(s, false, '#100c1c'), Math.round(bx), by, 72, 76);
     Font.draw('◀', 6, 92, { color: '#ffd84a', outline: true, scale: 2 });
     Font.draw('▶', 134, 92, { color: '#ffd84a', outline: true, scale: 2 });
@@ -1167,7 +1159,12 @@ const OptionsScreen = {
       left: () => { S()[k] = Math.max(0, Math.round((S()[k] - 0.1) * 10) / 10); Sound.applyVolumes(); Save.write(); },
       right: () => { S()[k] = Math.min(1, Math.round((S()[k] + 0.1) * 10) / 10); Sound.applyVolumes(); Save.write(); },
     });
-    const flip = (k) => () => { S()[k] = !S()[k]; Save.write(); };
+    const flip = (k) => () => {
+      S()[k] = !S()[k];
+      if (k === 'assist' && S().assist) S().peril = false;
+      if (k === 'peril' && S().peril) S().assist = false;
+      Save.write();
+    };
     const onOff = (k) => () => (S()[k] ? 'ON' : 'OFF');
     const onCol = (k) => () => (S()[k] ? '#7aff9a' : '#ff8a9a');
     const tog = (k, label) => ({ label, value: onOff(k), valueCol: onCol(k), act: flip(k), left: flip(k), right: flip(k) });
@@ -1182,6 +1179,7 @@ const OptionsScreen = {
       tog('shake', 'SCREEN SHAKE'), tog('timer', 'SPEEDRUN TIMER'), tog('minimap', 'MINIMAP'),
       cyc('particles', 'PARTICLES', ['high', 'low'], ['HIGH', 'LOW']),
       tog('assist', 'ASSIST (INFINITE ♥)'),
+      tog('peril', 'ONE HIT KO'),
       cyc('touch', 'TOUCH CONTROLS', ['auto', 'on', 'off'], ['AUTO', 'ON', 'OFF']),
       cyc('touchSize', 'BUTTON SIZE', [0.85, 1, 1.18], ['SMALL', 'MEDIUM', 'LARGE'], 1),
       tog('vibrate', 'VIBRATION'),
@@ -1208,7 +1206,7 @@ const OptionsScreen = {
     if (!overlay) MenuBG.draw(STEP, 0.55);
     else { ctx.fillStyle = 'rgba(10,8,20,0.78)'; ctx.fillRect(0, 0, VW, VH); }
     Font.draw('OPTIONS', VW / 2, 5, { color: '#ffd84a', align: 'center', outline: true, scale: 2 });
-    const n = this.menu.items.length, gap = 12, w = Math.min(272, VW - 24);
+    const n = this.menu.items.length, gap = 11, w = Math.min(272, VW - 24);
     const top = 23, h = n * gap + 6;
     panel(VW / 2 - w / 2, top, w, h, '#4ae0ff', 0.9);
     this.menu.render(VW / 2, top + 5, { mode: 'split', gap, rowH: 11, hitW: w - 4 });
@@ -1274,7 +1272,8 @@ const HowToScreen = {
         'EACH WORLD HIDES ONE GOLDEN 👑 RELIC. FIND THEM ALL!',
         'SPEND ◆ GEMS AT THE CAMP SHOP ON CHARMS AND HATS.',
         'BEAT ALL 4 BOSSES BACK TO BACK IN BOSS RUSH MODE.',
-        'CHAIN STOMPS WITHOUT LANDING FOR A COMBO!',
+        'RED BUDS CAN KO YOU. A SHIELD BLOCKS ONE TRAP.',
+        'CLEAR ROLLERS OR TWIN BURSTS CLEANLY FOR +3 ◆.',
       ];
       tips.forEach((t, i) => Font.draw('★ ' + t, 26, 36 + i * 16, { color: i % 2 ? '#fff4c0' : '#ffffff' }));
     }
@@ -1566,6 +1565,7 @@ window.addEventListener('resize', resize);
 
 const touchEl = document.getElementById('touch');
 Input.bindTouchPad(touchEl);
+Input.onAny = () => Sound.init();
 let touchShown = false;
 const touchSync = { size: null, label: null, cd: -1, superOn: null };
 function updateTouchVisibility() {
@@ -1685,7 +1685,7 @@ async function boot() {
   setLoad(0.42, 'Painting the mountain'); await nextPaint();
   MenuBG.init(); MapScreen.canvas = buildMapArt();
   setLoad(0.7, 'Gathering storm clouds'); await nextPaint();
-  OpeningScreen.prepare();
+  Valley.draw(0);
   setLoad(0.9, 'Tuning the birds'); await nextPaint();
   hookBackButton();
   const q = new URLSearchParams(location.search);
@@ -1696,14 +1696,13 @@ async function boot() {
     Screens.now(SpriteSheetScreen);
   } else if (q.get('bossrush') === '1' && typeof PlayScreen.startBossRush === 'function') {
     Sound.init();
-    TitleScreen.started = true;
     Screens.now(TitleScreen);
     PlayScreen.startBossRush();
-  } else Screens.now(OpeningScreen);
+  } else Screens.now(TitleScreen);
   if (q.has('debug')) exposeDebug();
   setLoad(1, 'Ready!');
   // keep the loader up long enough to be seen, never longer than needed
-  await new Promise((r) => setTimeout(r, Math.max(0, 900 - (performance.now() - t0))));
+  await new Promise((r) => setTimeout(r, Math.max(0, 440 - (performance.now() - t0))));
   const ld = document.getElementById('loader');
   if (ld) { ld.classList.add('done'); setTimeout(() => ld.remove(), 600); }
   lastT = performance.now();

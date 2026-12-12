@@ -3,12 +3,12 @@
 // =====================================================================
 const THEMES = {
   meadow: {
-    pattern: 'dirt', base: '#8a5a34', dark: '#6a4224', light: '#a8744a', edge: '#2e1a0e',
-    cap: 'grass', top: '#5cc24a', topHi: '#a4ec7a', topDark: '#2f8a3a',
-    deco: ['tuft', 'tuft', 'flower', 'flowerY', 'pebble', 'fern', 'tuft'], decoRate: 0.45, under: 'roots', plank: 'wood',
-    sky: ['#3f9cf5', '#a8e0ff'], skyHigh: ['#2a6ad0', '#8ccaf5'], sun: '#fff4c0', clouds: true,
+    pattern: 'dirt', base: '#674042', dark: '#462e40', light: '#a1624c', edge: '#1b1c32',
+    cap: 'grass', top: '#70c83c', topHi: '#d1f767', topDark: '#24754d',
+    deco: ['tuft', 'tuft', 'flower', 'flowerY', 'pebble', 'fern', 'tuft'], decoRate: 0.67, under: 'roots', plank: 'wood',
+    sky: ['#249dc6', '#fcf4bd'], skyHigh: ['#2a6ad0', '#8ccaf5'], sun: '#fff4c0', clouds: true,
     bg: 'meadow', weather: 'leaves', darkness: 0, music: 'meadow', stone: '#9a8f9e',
-    fog: '#a8dcf8', fogA: 0.22, foliageCol: ['#5cc24a', '#a4ec7a'],
+    fog: '#a3ece6', fogA: 0.28, foliageCol: ['#5cc24a', '#a4ec7a'],
   },
   forest: {
     pattern: 'dirt', base: '#5e4030', dark: '#43291c', light: '#7a5640', edge: '#1c120c',
@@ -517,11 +517,13 @@ function paintSolid(P, Pclear, th, cx, cy, nb, cracked) {
     let col = basePixel(th, wx, wy);
     const b = BAYER4[((wy & 3) << 2) | (wx & 3)];
 
-    // interior depth darkening further from exposed surfaces (using Bayer dither)
+    // Broad, fractured strata instead of a repeating checkerboard in deep rock.
     if (depth >= 2) {
-      const k = depth >= 4 ? 0.52 : depth === 3 ? 0.36 : 0.20;
-      if (k > b * 0.72) col = pal.dark2;
-      if (depth >= 3 && k > b * 1.05) col = pal.deep;
+      const row = Math.floor((wy + Math.sin(wx*.075)*2 + Math.sin(wx*.24)) / 9);
+      const slab = hash2(Math.floor((wx + row*7 + (wy%9)*.5)/15),row,95);
+      const shadow = depth >= 4 ? .84 : depth === 3 ? .64 : .34;
+      col = mixColor(slab < .23 ? pal.dark2 : slab < .55 ? pal.dark : pal.base, pal.deep,shadow);
+      if (slab > .84 && (wy+row)%9===0) col = pal.dark;
     }
 
     // subtle left sunlit bevel & right/bottom edge occlusion
@@ -2021,13 +2023,13 @@ function buildBackground(themeId) {
     case 'meadow':
       pushL(mountainLayer(W, 172, 11, {
         base: 32, amp: 128, freq: 4, sharp: true, pow: 1.25, subRidge: true,
-        color: '#788cd0', shadow: '#5e70b8', shadowDeep: '#4c5ca4', light: '#98ace8', rim: '#c4d8fa',
-        snow: '#f4f9ff', snowShadow: '#bed2f2', snowDeep: '#96b0de', snowLine: 0.44,
+        color: '#6f99ae', shadow: '#507d9a', shadowDeep: '#426783', light: '#aac8c8', rim: '#ffe8ba',
+        snow: '#fff9df', snowShadow: '#b4d9db', snowDeep: '#91b7c6', snowLine: 0.44,
         fog: th.fog, fogA: 0.28, hazeBot: 0.48,
       }), 0.05, 12);
       pushL(mountainLayer(W, 114, 12, {
         base: 26, amp: 66, freq: 5, sharp: false, subRidge: true,
-        color: '#52a266', shadow: '#3e8856', shadowDeep: '#2e6e48', light: '#74c278', rim: '#a2e088',
+        color: '#4d9d8b', shadow: '#388277', shadowDeep: '#286375', light: '#74b79a', rim: '#bddf93',
         treeline: '#387e4c', treeFrac: 0.52,
         waterfalls: 2, wfCol: '#d4f2ff', wfList: out.waterfalls, wfFactor: 0.14,
         fog: th.fog, fogA: 0.18, hazeBot: 0.34,

@@ -153,7 +153,7 @@ const Save = {
       trophies: {},
       bossRushBest: null,
       settings: {
-        music: 0.55, sfx: 0.8, shake: true, timer: true, assist: false,
+        music: 0.55, sfx: 0.8, shake: !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, timer: false, assist: false, peril: false,
         touch: 'auto', touchSize: 1, vibrate: true, touchMode: 'dpad', particles: 'high', minimap: true,
       },
     };

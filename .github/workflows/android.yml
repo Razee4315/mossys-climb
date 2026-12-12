@@ -196,7 +196,12 @@ jobs:
           body: |
             ## Mossy's Climb v${{ env.VERSION }}
 
-            A massive pixel-art platformer adventure: **14 hand-crafted levels across 12 painterly biomes**, **10 playable climbers** with unique active powers & Super Fever bursts, **4 multi-phase Boss fights** (King Bramblehorn, Ignis Rex, Glacia & Stormbeak Emperor), **7 power-up orbs**, **Campfire Gem Shop** (Charms & Hats), **Boss Rush mode**, **12 Trophies**, and silky-smooth **60 FPS** mobile touch controls!
+            Climb through 14 levels with new pixel art, music and a redesigned HUD. Watch for red buds, listen for falling burrs and learn from your last attempt.
+
+            - **60 surprise traps and 45 checkpoints.** After a fall, a trail marks your last moves and a hint explains what to try next.
+            - **Four reworked boss fights.** Read the attack cues, dodge the landing and strike while the boss is stunned.
+            - **New ways to earn rewards.** Explore upper paths for gems, dodge traps to charge your Super and use Mossy’s tongue to grab power-ups.
+            - **Choose your challenge.** Turn on Assist to practice or One Hit KO for a tougher climb.
 
             ### Install on Android
             1. Download **`Mossys-Climb-v${{ env.VERSION }}.apk`** below on your phone (Android 7.0 or newer, 64-bit).

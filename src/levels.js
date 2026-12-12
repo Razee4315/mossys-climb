@@ -42,13 +42,15 @@ const solid = (w, n = 1) => Array(n).fill('#'.repeat(w));
 // ---------------------------------------------------------------------
 const MEADOW = {
   name: 'MOSSY MEADOW', theme: 'meadow', par: 75,
-  crystals: [[72, 10], [100, 7]], rings: [[92, 6]],
+  crystals: [[72, 10], [100, 7]], rings: [[34, 8], [62, 7], [92, 6], [151, 8]],
+  // Append the new pickups after the original IDs so saved gem collections stay valid.
+  extraGems: [[11,10],[13,9],[15,10],[32,9],[35,6],[61,8],[65,6],[69,8],[149,9],[153,8]],
   extraEnemies: [{ type: 'hopper', tx: 65, ty: 12 }],
-  blurb: 'A GENTLE START.\nOR IS IT?',
+  blurb: 'WATCH THE RED BUDS.',
   signs: [
-    'WELCOME, CLIMBER! MOVE WITH ◀ ▶ AND PRESS {jump} TO JUMP.',
-    'HOLD {jump} TO JUMP HIGHER. A QUICK TAP GIVES A LITTLE HOP.',
-    'BEETLES ARE GRUMPY. BONK THEM BY LANDING ON THEIR HEADS!',
+    'MOVE ◀ ▶   JUMP {jump}   POWER {action}',
+    'HOLD {jump} FOR HEIGHT. NEAR A GOLD RING, PRESS {action} TO VAULT.',
+    'STOMP BEETLES OR USE {action}. RED BUDS ARE DEADLY.',
     'SPIKES COST YOU A ♥ AND HOP YOU BACK TO SAFE GROUND.',
     'FLAGS ARE CHECKPOINTS. THEY ALSO REFILL YOUR ♥.',
     'JUMP UP THROUGH PLANKS. {drop} TO DROP BACK DOWN.',
@@ -63,7 +65,7 @@ const MEADOW = {
     [ // start
       '..............',
       '..............',
-      '.P....?.......',
+      '..P...?.......',
       ...solid(14, 5),
     ],
     [ // first hops
@@ -74,22 +76,25 @@ const MEADOW = {
       '.......##.......',
       ...solid(16, 5),
     ],
-    [ // a tall step: hold jump
-      '................',
+    [ // a high route teaches how to swing over the tall step
+      '....===.........',
       '........*.*.....',
       '.........*......',
-      '........###.....',
+      '.===....###.....',
       '........###.....',
       '..?.....###.....',
       ...solid(16, 5),
     ],
-    [ // beetle
+    [ // beetles below, a three-step shortcut above
+      '.................===',
       '....................',
+      '.............===....',
       '...........*........',
       '..?.......B.........',
       ...solid(20, 5),
     ],
     [ // spike pit
+      '...===............',
       '..................',
       '........*.........',
       '..?...............',
@@ -116,6 +121,9 @@ const MEADOW = {
       ...solid(32, 5),
     ],
     [ // cracked ground drops into a gem cave
+      '......................',
+      '................===...',
+      '...........===........',
       '......................',
       '......................',
       '#####XXXXX############',

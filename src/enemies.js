@@ -5,28 +5,29 @@
 let enemies = [];
 
 function makeEnemy(type, tx, ty, extra = {}) {
+  const roll = (lo,hi) => lerp(lo,hi,level.encounterRandom());
   const px = tx * TS, py = ty * TS;
-  const b = { type, alive: true, dying: false, remX: 0, remY: 0, vx: 0, vy: 0, dir: -1, t: rand(0, 1), anim: rand(0, 2), stompable: true, harmful: true, flash: 0, dropIn: 0, isBoss: false, ...extra };
+  const b = { type, alive: true, dying: false, remX: 0, remY: 0, vx: 0, vy: 0, dir: -1, t: roll(0, 1), anim: roll(0, 2), stompable: true, harmful: true, flash: 0, dropIn: 0, isBoss: false, ...extra };
   switch (type) {
     case 'beetle':    return { ...b, x: px + 2, y: py + 7, w: 12, h: 9, speed: 30 };
     case 'spiny':     return { ...b, x: px + 2, y: py + 7, w: 12, h: 9, speed: 22, stompable: false };
     case 'bat':       return { ...b, x: px + 2, y: py + 1, w: 12, h: 8, state: 'hang', hx: px + 2, hy: py + 1 };
-    case 'plant':     return { ...b, x: px + 2, y: py + 4, w: 12, h: 12, state: 'idle', t: 1.2 + rand(0, 0.8) };
+    case 'plant':     return { ...b, x: px + 2, y: py + 4, w: 12, h: 12, state: 'idle', t: 1.2 + roll(0, 0.8) };
     case 'wasp':      return { ...b, x: px + 2, y: py + 4, w: 12, h: 8, ox: px + 2, oy: py + 4, axis: 'x', range: 44 };
     case 'waspV':     return { ...b, x: px + 2, y: py + 4, w: 12, h: 8, ox: px + 2, oy: py + 4, axis: 'y', range: 36 };
-    case 'slime':     return { ...b, x: px + 2, y: py + 8, w: 12, h: 8, t: 0.8 + rand(0, 0.8) };
+    case 'slime':     return { ...b, x: px + 2, y: py + 8, w: 12, h: 8, t: 0.8 + roll(0, 0.8) };
     case 'mimic':     return { ...b, x: px + 2, y: py + 6, w: 12, h: 10, state: 'hidden', harmful: false, stompable: false };
     case 'boar':      return { ...b, x: px + 1, y: py + 5, w: 14, h: 11, speed: 24, state: 'walk' };
     case 'bomb':      return { ...b, x: px + 2, y: py + 6, w: 11, h: 10, speed: 22, state: 'walk' };
     case 'ghost':     return { ...b, x: px + 1, y: py + 2, w: 12, h: 12, stompable: false, shy: false, alpha: 0.9, hx: px + 1, hy: py + 2 };
-    case 'leaper':    return { ...b, x: px + 2, y: py + 4, w: 10, h: 10, stompable: false, hy: py + 4, state: 'wait', t: rand(0.6, 2.2) };
-    case 'cloudy':    return { ...b, x: px - 2, y: py + 2, w: 18, h: 10, hx: px - 2, hy: py + 2, state: 'drift', t: rand(1.5, 2.5) };
+    case 'leaper':    return { ...b, x: px + 2, y: py + 4, w: 10, h: 10, stompable: false, hy: py + 4, state: 'wait', t: roll(0.6, 2.2) };
+    case 'cloudy':    return { ...b, x: px - 2, y: py + 2, w: 18, h: 10, hx: px - 2, hy: py + 2, state: 'drift', t: roll(1.5, 2.5) };
     case 'penguin':   return { ...b, x: px + 2, y: py + 4, w: 12, h: 12, speed: 18, state: 'walk', t: 0 };
     // New v2.0.0 enemies
     case 'shielder':  return { ...b, x: px + 1, y: py + 6, w: 14, h: 10, speed: 24, shielded: true };
-    case 'frostwisp': return { ...b, x: px + 2, y: py + 2, w: 12, h: 12, ox: px + 2, oy: py + 2, t: rand(1.0, 2.0) };
-    case 'hopper':    return { ...b, x: px + 1, y: py + 6, w: 14, h: 10, t: rand(0.5, 1.4), springy: true };
-    case 'thorner':   return { ...b, x: px + 1, y: py + 6, w: 14, h: 10, state: 'idle', t: rand(1.4, 2.2) };
+    case 'frostwisp': return { ...b, x: px + 2, y: py + 2, w: 12, h: 12, ox: px + 2, oy: py + 2, t: roll(1.0, 2.0) };
+    case 'hopper':    return { ...b, x: px + 1, y: py + 6, w: 14, h: 10, t: roll(0.5, 1.4), springy: true };
+    case 'thorner':   return { ...b, x: px + 1, y: py + 6, w: 14, h: 10, state: 'idle', t: roll(1.4, 2.2) };
     case 'magmaroll': return { ...b, x: px + 2, y: py + 7, w: 12, h: 9, speed: 26, state: 'walk', t: 0 };
     // 4 Multi-Phase Bosses
     case 'bramble':   return { ...b, x: px, y: py - 4, w: 30, h: 18, hp: 4, maxHp: 4, isBoss: true, bossName: 'KING BRAMBLEHORN', state: 'sleep', awake: false, phase: 1, stompable: false, hx: px, hy: py - 4, actN: 0 };
@@ -77,7 +78,7 @@ function killEnemy(e, how) {
   }
   if (how !== 'lava' && how !== 'crush' && how !== 'saw') {
     if (typeof addSuper === 'function') addSuper(10);
-    if (typeof Save.addWallet === 'function') Save.addWallet(1);
+    Save.addWallet(1); stats.walletEarned++;
   }
 }
 
@@ -91,7 +92,8 @@ function stompCombo(e) {
     Sound.sfx('combo', p.combo);
     if (typeof Save.addWallet === 'function') {
       const mul = typeof Save.hasCharm === 'function' && Save.hasCharm('crown') ? 2 : 1;
-      Save.addWallet(Math.min(p.combo, 5) * mul);
+      const bonus = Math.min(p.combo, 5) * mul;
+      Save.addWallet(bonus); stats.walletEarned += bonus;
     }
   }
 }
@@ -119,6 +121,12 @@ function updateEnemies(dt) {
       continue;
     }
     if (!e.alive) continue;
+    // Hold patrols at their posts until the player approaches.
+    if (!e.isBoss && level.arena && e.x < level.arena.x) continue;
+    if (!e.awake && !e.isBoss && !e.ambush) {
+      if (Math.abs(e.x-px) > 205 || Math.abs(e.y-py)>155) continue;
+      e.awake = true;
+    }
     if (e.dropIn > 0) { e.dropIn -= dt; if (e.dropIn <= 0) burst(e.x + 6, e.y, '#ffffff', 6, 40); continue; }
     const ex = e.x + e.w / 2, ey = e.y + e.h / 2;
     switch (e.type) {
@@ -278,9 +286,9 @@ function updateMimic(e, dt, px, py, ex, ey) {
   const ahead = e.dir > 0 ? e.x + e.w : e.x - 1;
   let speed = 74;
   if (g && (!standable(ahead, e.y + e.h) || solidRect(e.x + e.dir * 3, e.y, e.w, e.h))) {
-    if (Math.random() < 0.06) e.vy = -240; else speed = 0;
+    if (level.encounterRandom() < 0.06) e.vy = -240; else speed = 0;
   }
-  if (g && Math.random() < 0.012) e.vy = -200;
+  if (g && level.encounterRandom() < 0.012) e.vy = -200;
   moveX(e, e.dir * speed * dt);
 }
 
@@ -357,7 +365,7 @@ function updateLeaper(e, dt) {
   }
   e.vy += 640 * dt; e.y += e.vy * dt;
   if (Math.random() < 0.5) addParticle(e.x + rand(2, 8), e.y + 10, { col: pick(['#ffd25a', '#ff7a1a', '#c82a10']), vy: rand(0, 20), life: 0.35, g: 0 });
-  if (e.vy > 0 && e.y > e.hy + 14) { e.state = 'wait'; e.t = rand(1.2, 2.4); burst(e.x + 5, e.hy + 4, '#ff7a1a', 8, 50); }
+  if (e.vy > 0 && e.y > e.hy + 14) { e.state = 'wait'; e.t = 1.2 + level.encounterRandom()*1.2; burst(e.x + 5, e.hy + 4, '#ff7a1a', 8, 50); }
 }
 
 function updateCloudy(e, dt, px, py, ex, ey) {
@@ -371,7 +379,7 @@ function updateCloudy(e, dt, px, py, ex, ey) {
   if (e.state === 'charge') {
     if (Math.random() < 0.6) addParticle(e.x + rand(2, 16), e.y + 10, { col: '#ffff8a', vy: rand(20, 60), life: 0.2, g: 0, glow: true });
     if (e.t <= 0) {
-      e.state = 'drift'; e.t = rand(2.6, 3.4);
+      e.state = 'drift'; e.t = 2.6 + level.encounterRandom()*.8;
       const bx = e.x + e.w / 2;
       level.weather.bolts.push({ x: bx, ground: groundYAt(bx, e.y + e.h + 2), t: 0.6, strike: 0, top: e.y + e.h });
     }
@@ -439,7 +447,7 @@ function updateProjectiles(dt) {
       } else if (starOn() || titanOn() || player.rollT > 0 || player.swoopT > 0) {
         burst(p.x + 5, p.y + 5, '#ffd84a', 8, 60); Sound.sfx('kapow');
       } else {
-        hurtPlayer(p.x + p.w / 2);
+        hurtPlayer(p.x + p.w / 2, 1, 'shot');
       }
       P.splice(i, 1);
     }
@@ -484,8 +492,8 @@ function enemyContacts() {
       continue;
     }
     if (e.type === 'boar' && e.state === 'dizzy') continue;
-    if (fromAbove && !e.stompable) { hurtPlayer(e.x + e.w / 2); if (!p.dead) p.vy = -260; continue; }
-    hurtPlayer(e.x + e.w / 2);
+    if (fromAbove && !e.stompable) { hurtPlayer(e.x + e.w / 2, 1, e.type); if (!p.dead) p.vy = -260; continue; }
+    hurtPlayer(e.x + e.w / 2, 1, e.type);
   }
 }
 
@@ -498,7 +506,7 @@ function bombContact(e, fromAbove) {
       bouncePlayer(Input.held.jump); fx.hitstop = 0.05;
       return;
     }
-    hurtPlayer(e.x + e.w / 2); return;
+    hurtPlayer(e.x + e.w / 2, 1, e.type); return;
   }
   if (fromAbove) { bouncePlayer(Input.held.jump); return; }
   if (Math.abs(e.vx) < 30) { e.vx = (p.x + 5 < e.x + e.w / 2 ? 1 : -1) * 170; e.vy = -90; Sound.sfx('kick'); floatText(e.x + 6, e.y - 6, 'KICK!', '#ffd84a'); }
@@ -523,7 +531,8 @@ function damageBoss(b, dmg = 1, fromSuper = false) {
   b.hp -= dmg;
   const lost = b.maxHp - b.hp;
   const newPhase = b.hp <= 1 ? 3 : lost >= Math.ceil(b.maxHp / 2) ? 2 : 1;
-  if (newPhase > b.phase) {
+  const changed = newPhase > b.phase;
+  if (changed) {
     b.phase = newPhase;
     Sound.sfx('bossPhase');
     if (newPhase === 3 && Sound.Music.setTempoScale) Sound.Music.setTempoScale(1.1);
@@ -533,7 +542,7 @@ function damageBoss(b, dmg = 1, fromSuper = false) {
   burst(b.x + b.w / 2, b.y + 4, '#ffd84a', 18, 110);
   if (!fromSuper) { bouncePlayer(true); player.vy = -355; }
   if (typeof addSuper === 'function' && !fromSuper) addSuper(22);
-  if (b.hp > 0) {
+  if (b.hp > 0 && changed) {
     const msg = b.hp === 1 ? 'FINAL PHASE!!' : 'PHASE ' + b.phase + '!';
     banner(msg, '#ff9a5a', 1.4);
   }
@@ -556,7 +565,7 @@ function bossContact(b) {
 function bossDefeated(b) {
   const A = bossArena();
   if (Sound.Music.setTempoScale) Sound.Music.setTempoScale(1);
-  if (typeof Save.addWallet === 'function') Save.addWallet(25);
+  Save.addWallet(25); stats.walletEarned += 25;
   // Boss Rush hook!
   if (PlayScreen.bossRush && typeof PlayScreen.onBossRushDefeat === 'function') {
     PlayScreen.onBossRushDefeat(b);
@@ -582,6 +591,34 @@ function bossDefeated(b) {
   }
 }
 
+// A landing estimate including the two arena perches. Release the aim before takeoff.
+function windUpLeap(b,px,launch,gravity,speed) {
+  b.state='crouch'; b.t=0; b.launch=launch;
+  b.vx = clamp((px-b.x-b.w/2)*gravity/(2*launch),-speed,speed);
+  const probe = {...b,vy:-launch};
+  for (let i=0;i<100;i++) {
+    probe.vy += gravity*STEP;
+    if (moveY(probe,probe.vy*STEP) && probe.vy>0) break;
+    moveX(probe,probe.vx*STEP);
+  }
+  b.landing = {x:probe.x,y:probe.y+probe.h};
+  Sound.sfx('lowTell');
+}
+function aimDive(b,px,hoverY,dt) {
+  const A = bossArena(), duration = [0,.79,.68,.59][b.phase];
+  b.y = approach(b.y,hoverY-8,45*dt);
+  if (b.t < duration-.26) {
+    const tx = clamp(px-b.w/2,A.x+18,A.x+A.w-b.w-6);
+    b.x = approach(b.x,tx,155*dt);
+  } else if (b.t-dt < duration-.26) {
+    b.x = Math.round(b.x); b.y = Math.round(b.y);
+    Sound.sfx('snap');
+  }
+  if (b.t >= duration) {
+    b.state='dive'; b.t=0; b.vy=90; b.y=Math.round(b.y);
+  }
+}
+
 // ---- BOSS 1: KING BRAMBLEHORN ----
 function updateBrambleBoss(b, dt, px, py) {
   const A = bossArena();
@@ -592,7 +629,7 @@ function updateBrambleBoss(b, dt, px, py) {
 
   switch (b.state) {
     case 'sleep':
-      if (b.awake) { b.state = 'intro'; b.t = 0; Sound.sfx('bossRoar'); banner('KING BRAMBLEHORN', '#7aff9a', 2.2); addShake(4); }
+      if (b.awake) { b.state = 'intro'; b.t = 0; Sound.sfx('bossRoar'); banner('JUMP THE CHARGE. STOMP AFTER THE CRASH.', '#7aff9a', 2.2); addShake(4); }
       break;
     case 'intro':
       b.dir = px < b.x + b.w / 2 ? -1 : 1;
@@ -604,7 +641,7 @@ function updateBrambleBoss(b, dt, px, py) {
       if (b.t > (1.5 - b.phase * 0.25)) {
         b.actN++;
         if (b.actN % 2 === 0 && b.phase >= 2) {
-          b.state = 'leap'; b.t = 0; b.vy = -340; b.vx = clamp(px - (b.x + 15), -140, 140) * 1.1; Sound.sfx('spring');
+          windUpLeap(b,px,340,900,154);
         } else {
           b.state = 'warn'; b.t = 0; Sound.sfx('snort'); floatText(b.x + 15, b.y - 8, '!', '#ff3a5a');
         }
@@ -619,7 +656,7 @@ function updateBrambleBoss(b, dt, px, py) {
       if (Math.random() < 0.6) addParticle(b.x + 15 - b.dir * 14, b.y + b.h, { vx: -b.dir * 60, vy: -30, col: '#7aff9a', life: 0.3 });
       const hit = moveX(b, b.dir * sp * dt) || b.x <= A.x + 4 || b.x + b.w >= A.x + A.w - 4;
       if (hit || b.t > 2.2) {
-        b.state = 'stunned'; b.t = 0; addShake(5); Sound.sfx('slam');
+        b.state = 'stunned'; b.t = 0; Sound.sfx('opening'); addShake(5); Sound.sfx('slam');
         burst(b.x + 15, b.y + 8, '#ffd84a', 14, 90);
         if (b.phase >= 2) {
           for (const d of [-1, 1]) level.projectiles.push({ kind: 'wave', x: b.x + 15 + d * 16, y: b.y + b.h - 10, w: 10, h: 10, vx: d * 115, vy: 0, g: 0, life: 2.2 });
@@ -627,13 +664,19 @@ function updateBrambleBoss(b, dt, px, py) {
       }
       break;
     }
+    case 'crouch':
+      if (b.t >= .54 - b.phase*.065) {
+        b.state = 'leap'; b.t = 0; b.vy = -b.launch;
+        Sound.sfx('spring');
+      }
+      break;
     case 'leap':
       moveX(b, b.vx * dt);
       if (onFloor && b.t > 0.2) {
         addShake(6); Sound.sfx('slam');
         burst(b.x + 15, b.y + b.h, '#c8a070', 18, 110);
         for (const d of [-1, 1]) level.projectiles.push({ kind: 'wave', x: b.x + 15 + d * 14, y: b.y + b.h - 10, w: 10, h: 10, vx: d * (120 + b.phase * 15), vy: 0, g: 0, life: 2.5 });
-        b.state = 'stunned'; b.t = 0;
+        b.state = 'stunned'; b.t = 0; Sound.sfx('opening');
       }
       break;
     case 'stunned':
@@ -665,7 +708,7 @@ function updateIgnisBoss(b, dt, px, py) {
 
   switch (b.state) {
     case 'sleep':
-      if (b.awake) { b.state = 'intro'; b.t = 0; Sound.sfx('bossRoar'); banner('IGNIS REX', '#ff6a1a', 2.2); addShake(4); }
+      if (b.awake) { b.state = 'intro'; b.t = 0; Sound.sfx('bossRoar'); banner('STOMP WHEN THE FLAMES TURN BLUE.', '#ff6a1a', 2.2); addShake(4); }
       break;
     case 'intro':
       b.dir = px < b.x + b.w / 2 ? -1 : 1;
@@ -683,7 +726,13 @@ function updateIgnisBoss(b, dt, px, py) {
         }
       }
       if (b.t > (1.8 - b.phase * 0.2)) {
-        b.state = 'leap'; b.t = 0; b.vy = -350; b.vx = clamp(px - (b.x + 15), -150, 150) * 1.25; Sound.sfx('fireOrb');
+        windUpLeap(b,px,350,820,188);
+      }
+      break;
+    case 'crouch':
+      if (b.t >= .54 - b.phase*.065) {
+        b.state = 'leap'; b.t = 0; b.vy = -b.launch;
+        Sound.sfx('spring');
       }
       break;
     case 'leap':
@@ -694,7 +743,7 @@ function updateIgnisBoss(b, dt, px, py) {
         for (const d of [-1, 1]) level.projectiles.push({ kind: 'fireball', x: b.x + 15 + d * 12, y: b.y + b.h - 8, w: 8, h: 6, vx: d * (125 + b.phase * 18), vy: 0, g: 0, life: 2.6 });
         b.actN++;
         if (b.actN % 2 === 0 || b.phase === 1) {
-          b.state = 'stunned'; b.t = 0; floatText(b.x + 15, b.y - 10, 'COOLED!', '#9ad8ff'); Sound.sfx('splash');
+          b.state = 'stunned'; b.t = 0; Sound.sfx('opening'); floatText(b.x + 15, b.y - 10, 'COOLED!', '#9ad8ff'); Sound.sfx('splash');
         } else {
           b.state = 'stalk'; b.t = 0; b.shot = false;
         }
@@ -721,7 +770,7 @@ function updateIgnisBoss(b, dt, px, py) {
 // ---- BOSS 3: GLACIA THE FROST OWL ----
 function updateGlaciaBoss(b, dt, px, py) {
   const A = bossArena();
-  const hoverY = A.y + 34;
+  const hoverY = A.y + 88;
   b.t += dt;
   const fly = (tx, ty, sp) => {
     const dx = tx - b.x, dy = ty - b.y, d = Math.hypot(dx, dy);
@@ -731,7 +780,7 @@ function updateGlaciaBoss(b, dt, px, py) {
   b.dir = px < b.x + b.w / 2 ? -1 : 1;
   switch (b.state) {
     case 'sleep':
-      if (b.awake) { b.state = 'intro'; b.t = 0; Sound.sfx('screech'); banner('GLACIA, FROST MONARCH', '#8ce0ff', 2.2); addShake(3.5); }
+      if (b.awake) { b.state = 'intro'; b.t = 0; Sound.sfx('screech'); banner('DODGE THE DIVE AND JUMP THE ICE.', '#8ce0ff', 2.2); addShake(3.5); }
       break;
     case 'intro':
       fly(A.x + A.w / 2 - b.w / 2, hoverY, 95);
@@ -755,10 +804,7 @@ function updateGlaciaBoss(b, dt, px, py) {
       break;
     }
     case 'aim':
-      b.y = approach(b.y, hoverY - 8, 45 * dt);
-      b.targetX = clamp(px - b.w / 2, A.x + 8, A.x + A.w - b.w - 8);
-      b.x = approach(b.x, b.targetX, 130 * dt);
-      if (b.t > [0, 0.58, 0.48, 0.4][b.phase]) { b.state = 'dive'; b.t = 0; b.vy = 90; }
+      aimDive(b,px,hoverY,dt);
       break;
     case 'dive': {
       b.vy = Math.min(b.vy + 1500 * dt, 450);
@@ -768,7 +814,7 @@ function updateGlaciaBoss(b, dt, px, py) {
         b.y += 1;
       }
       if (landed) {
-        b.state = 'stunned'; b.t = 0; b.dives++;
+        b.state = 'stunned'; b.t = 0; b.dives++; Sound.sfx('opening');
         addShake(5); Sound.sfx('iceShatter');
         burst(b.x + 14, b.y + b.h, '#b8f0ff', 22, 115);
         for (const d of [-1, 1]) level.projectiles.push({ kind: 'iceShard', x: b.x + 14 + d * 12, y: b.y + b.h - 9, w: 8, h: 6, vx: d * 135, vy: 0, g: 0, life: 2.8 });
@@ -801,7 +847,7 @@ function updateGlaciaBoss(b, dt, px, py) {
 // ---- BOSS 4: STORMBEAK EMPEROR (FINAL SUMMIT BOSS) ----
 function updateBoss(b, dt, px, py) {
   const A = bossArena();
-  const hoverY = A.y + 34;
+  const hoverY = A.y + 88;
   b.t += dt;
   const fly = (tx, ty, sp) => {
     const dx = tx - b.x, dy = ty - b.y, d = Math.hypot(dx, dy);
@@ -811,7 +857,7 @@ function updateBoss(b, dt, px, py) {
   b.dir = px < b.x + b.w / 2 ? -1 : 1;
   switch (b.state) {
     case 'sleep':
-      if (b.awake) { b.state = 'intro'; b.t = 0; Sound.sfx('screech'); banner('STORMBEAK EMPEROR', '#ff3a5a', 2.2); addShake(4.5); }
+      if (b.awake) { b.state = 'intro'; b.t = 0; Sound.sfx('screech'); banner('BAIT THE DIVE. WATCH FOR LIGHTNING.', '#ff3a5a', 2.2); addShake(4.5); }
       break;
     case 'intro':
       fly(A.x + A.w / 2 - b.w / 2, hoverY, 95);
@@ -842,10 +888,7 @@ function updateBoss(b, dt, px, py) {
       break;
     }
     case 'aim':
-      b.y = approach(b.y, hoverY - 8, 44 * dt);
-      b.targetX = clamp(px - b.w / 2, A.x + 4, A.x + A.w - b.w - 4);
-      b.x = approach(b.x, b.targetX, 125 * dt);
-      if (b.t > [0, 0.58, 0.48, 0.4][b.phase]) { b.state = 'dive'; b.t = 0; b.vy = 85; }
+      aimDive(b,px,hoverY,dt);
       break;
     case 'dive': {
       b.vy = Math.min(b.vy + 1620 * dt, 470);
@@ -855,7 +898,7 @@ function updateBoss(b, dt, px, py) {
         b.y += 1;
       }
       if (landed) {
-        b.state = 'stunned'; b.t = 0; b.dives++;
+        b.state = 'stunned'; b.t = 0; b.dives++; Sound.sfx('opening');
         addShake(5.5); Sound.sfx('slam');
         burst(b.x + 13, b.y + b.h, '#c8d0e0', 22, 115);
         if (b.phase >= 2) for (const d of [-1, 1]) level.projectiles.push({ kind: 'wave', x: b.x + 13 - 5 + d * 14, y: b.y + b.h - 10, w: 10, h: 10, vx: d * 125, vy: 0, g: 0, life: 3 });
@@ -962,6 +1005,9 @@ function drawEnemies() {
       continue;
     }
     ctx.drawImage(img, Math.round(e.x) - ox - 1, Math.round(e.y) - oy - 1);
+    if (e.state==='open' || (e.type==='frostwisp' && e.t<.4) || (e.type==='slime' && e.t<.3 && e.onGround)) {
+      Font.draw('!',e.x+e.w/2,e.y-11,{align:'center',color:'#ffdb57',outline:INK});
+    }
     if (e.type === 'bat' && e.state === 'wake') Font.draw('!', e.x + 4, e.y - 10, { color: '#ffd84a', outline: true });
     if (e.type === 'boar' && e.state === 'dizzy') {
       for (let i = 0; i < 3; i++) { const a = e.anim * 6 + (i * Math.PI * 2) / 3; Font.draw('★', e.x + 5 + Math.cos(a) * 8, e.y - 7 + Math.sin(a) * 2, { color: '#ffd84a', shadow: false }); }
@@ -992,6 +1038,25 @@ function drawAnyBoss(b) {
   let dx = (b.state === 'aim' || b.state === 'warn' || b.state === 'dying') ? rand(-1.5, 1.5) : 0;
   const hurt = b.flash > 0 && Math.floor(b.flash * 12) % 2;
 
+  const A = bossArena();
+  if (b.state === 'aim') {
+    const x = Math.round(b.x), top = Math.round(b.y+b.h);
+    const floor = Math.min(groundYAt(x,top),groundYAt(x+b.w-1,top));
+    const col = b.type === 'glacia' ? '#91f9ff' : '#ff6167';
+    ctx.fillStyle = col+'36'; ctx.fillRect(x,top,b.w,floor-top);
+    ctx.fillStyle = col; ctx.fillRect(x,floor-3,b.w,3);
+    for (let y=top;y<floor-1;y+=5) {ctx.fillRect(x,y,1,2);ctx.fillRect(x+b.w-1,y,1,2);}
+  }
+  if (b.state === 'crouch') {
+    const {x,y} = b.landing;
+    ctx.fillStyle='#ff624f'; ctx.fillRect(x,y-3,b.w,3);
+    Font.draw('▼',x+b.w/2,y-14,{align:'center',color:'#ffdd7a',outline:true});
+  }
+  if (b.state === 'warn') {
+    for (let x=b.x+b.w/2+b.dir*28;x>A.x+16&&x<A.x+A.w-7;x+=b.dir*22) {
+      Font.draw(b.dir<0?'◀':'▶',x,b.y+9,{color:'#ffb256',outline:true});
+    }
+  }
   if (b.type === 'bramble') {
     const set = hurt ? ART.bossBrambleHurt : ART.bossBramble;
     glow('green', b.x + b.w / 2, b.y + b.h / 2, 26, 0.35);
@@ -1008,19 +1073,13 @@ function drawAnyBoss(b) {
     const set = hurt ? ART.bossGlaciaHurt : ART.bossGlacia;
     glow('ice', b.x + 14, b.y + 11, 24, 0.45);
     const s = b.state === 'stunned' ? set.stun : b.state === 'dive' ? set.down : [set.up, set.mid, set.down, set.mid][Math.floor(b.t * 10) % 4];
-    ctx.drawImage(flip ? s.f : s.c, Math.round(b.x + dx) - 8, Math.round(b.y) - 10);
-    if (b.state === 'aim' && Math.floor(b.t * 12) % 2 === 0) {
-      ctx.fillStyle = 'rgba(120,220,255,0.32)';
-      ctx.fillRect(Math.round(b.targetX), b.y + b.h, b.w, bossArena().y + bossArena().h - b.y);
-    }
+    ctx.drawImage(flip ? s.f : s.c, Math.round(b.x + dx) - 13, Math.round(b.y) - 12, 55, 42);
+
   } else {
     const set = hurt ? ART.bossHurt : ART.boss;
     const s = b.state === 'stunned' ? set.stun : b.state === 'dive' ? set.down : [set.up, set.mid, set.down, set.mid][Math.floor(b.t * 10) % 4];
-    ctx.drawImage(flip ? s.f : s.c, Math.round(b.x + dx) - (flip ? 9 : 7), Math.round(b.y) - 10);
-    if (b.state === 'aim' && Math.floor(b.t * 12) % 2 === 0) {
-      ctx.fillStyle = 'rgba(255,58,90,0.35)';
-      ctx.fillRect(Math.round(b.targetX), b.y + b.h, b.w, bossArena().y + bossArena().h - b.y);
-    }
+    ctx.drawImage(flip ? s.f : s.c, Math.round(b.x + dx) - (flip ? 14 : 12), Math.round(b.y) - 12, 52, 40);
+
   }
 
   if (b.state === 'stunned') {
@@ -1028,6 +1087,11 @@ function drawAnyBoss(b) {
       const a = b.t * 5.5 + (i * Math.PI * 2) / 3;
       Font.draw('★', b.x + b.w / 2 + Math.cos(a) * 13 - 3, b.y - 7 + Math.sin(a) * 3, { color: '#ffd84a', shadow: false });
     }
-    Font.draw('BONK!', b.x + b.w / 2, b.y - 16, { color: '#7aff9a', align: 'center', outline: true });
+    const windowTime = b.type==='bramble' ? 2.2-b.phase*.25 : b.type==='ignis' ? 2.3-b.phase*.22 :
+      (b.type==='glacia' ? [0,2.1,1.8,1.5] : [0,2,1.7,1.4])[b.phase];
+    const mid = Math.round(b.x+b.w/2);
+    ctx.fillStyle=INK; ctx.fillRect(mid-13,Math.round(b.y)-18,26,4);
+    ctx.fillStyle='#8dff99'; ctx.fillRect(mid-12,Math.round(b.y)-17,Math.ceil(24*clamp(1-b.t/windowTime,0,1)),2);
+    Font.draw('STOMP!', mid, b.y - 27, { color: '#7aff9a', align: 'center', outline: true });
   }
 }

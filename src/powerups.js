@@ -29,11 +29,14 @@ function grantPower(kind) {
   const p = player, P = POWERS[kind];
   if (!P) return;
   if (kind === 'shield') {
+    if (p.shield) { addSuper(25); floatText(p.x+5,p.y-9,'+25 SUPER','#ffec83'); }
     p.shield = true; p.shieldT = 0;
   } else {
     if (p.power && p.power.kind === 'chrono' && Sound.Music.setTempoScale) Sound.Music.setTempoScale(1);
     if (p.power && p.power.kind === 'star' && kind !== 'star') Sound.Music.play(level.def.music || THEMES[level.theme].music);
-    p.power = { kind, t: P.time, max: P.time };
+    const left = p.power?.kind === kind ? p.power.t : 0;
+    const duration = Math.min(P.time*1.5,P.time+left);
+    p.power = { kind, t: duration, max: duration };
   }
   if (kind === 'star') Sound.Music.play('star');
   if (kind === 'chrono') {
@@ -111,6 +114,7 @@ function updatePowerups(dt) {
       if (d > 0.1 && d < magRange) {
         const pull = p.power && p.power.kind === 'magnet' ? (160 + (magRange - d) * 3.2) : (75 + (magRange - d) * 1.8);
         const s = Math.min(d, pull * dt);
+        if (!g.pulled) { g.startX=g.x; g.startY=g.y; }
         g.x += (dx / d) * s; g.y += (dy / d) * s; g.pulled = true;
       }
     }
@@ -150,7 +154,7 @@ function updatePowerups(dt) {
   } else if (P.kind === 'titan') {
     if (Math.random() < 0.45) addParticle(p.x + rand(-4, 14), p.y + rand(-4, 14), { col: pick(['#ffd84a', '#ff9a2a']), life: 0.3, vy: rand(-30, -5), g: 0, size: 2 });
   }
-  if (P.t <= 2 && Math.floor(P.t * 4) !== Math.floor((P.t + dt) * 4)) Sound.sfx('warn');
+  if (P.t <= 2 && Math.floor(P.t) !== Math.floor(P.t + dt) && P.t > 0) Sound.sfx('warn');
   if (P.t <= 0) endPower();
 }
 
@@ -216,16 +220,17 @@ function drawPowerHUD(x, y) {
   if (p.power) {
     const P = POWERS[p.power.kind], k = clamp(p.power.t / p.power.max, 0, 1);
     const blink = p.power.t < 2 && Math.floor(p.power.t * 8) % 2;
-    ctx.fillStyle = 'rgba(12,8,24,0.72)'; ctx.fillRect(x, y, 52, 13);
-    ctx.fillStyle = P.col; ctx.fillRect(x, y, 52, 1);
+    pixelBox(ctx,x,y,83,16,'#0c2436eb');
+    Font.draw(P.name,x+16,y+2,{color:P.col,shadow:false});
+
     if (!blink && ART.power[p.power.kind]) spr(ART.power[p.power.kind], x + 1, y + 1);
-    ctx.fillStyle = '#2a2438'; ctx.fillRect(x + 15, y + 5, 34, 4);
-    ctx.fillStyle = P.col; ctx.fillRect(x + 15, y + 5, Math.round(34 * k), 4);
-    ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(x + 15, y + 5, Math.round(34 * k), 1);
+    ctx.fillStyle = '#2a2438'; ctx.fillRect(x + 16, y + 11, 63, 3);
+    ctx.fillStyle = P.col; ctx.fillRect(x + 16, y + 11, Math.round(63 * k), 3);
+    ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(x + 16, y + 11, Math.round(63 * k), 1);
     n++;
   }
   if (p.shield) {
-    const sx = x + (n ? 55 : 0);
+    const sx = x + (n ? 85 : 0);
     ctx.fillStyle = 'rgba(12,8,24,0.72)'; ctx.fillRect(sx, y, 15, 13);
     ctx.fillStyle = '#4ab4ff'; ctx.fillRect(sx, y, 15, 1);
     spr(ART.power.shield, sx + 2, y + 1);

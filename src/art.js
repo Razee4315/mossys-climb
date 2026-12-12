@@ -37,7 +37,14 @@ function makeSprite(rows, pal, outline = '#1a1428', name = '?') {
     const col = pal[ch];
     if (!col) throw new Error(`sprite ${name}: no colour for '${ch}'`);
     const i = (y + 1) * W + (x + 1);
-    put(i, col); filled[i] = 1;
+    let color = col;
+    if (w >= 10 && 'ARGSB'.includes(ch)) {
+      const lit = rows[y-1]?.[x] === '.' || y === 0;
+      const low = rows[y+1]?.[x] === '.' || x === w-1 || rows[y][x+1] === '.';
+      if (lit) color = mixColor(col, '#fffac6', .30);
+      else if (low) color = mixColor(col, '#241637', .23);
+    }
+    put(i, color); filled[i] = 1;
   }
   if (outline) {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -66,19 +73,19 @@ function spr(s, x, y, flip = false, g = ctx) { g.drawImage(flip ? s.f : s.c, Mat
 // ---------------------------------------------------------------------
 const BODIES = {
   frog: [
-    '...hAh....hAh...',
-    '..hwwwA..hwwwA..',
+    '...hhh....hhh...',
+    '..hwwwh..hwwwh..',
     '..Awwkk..Awwkk..',
-    '.hAAwkkAAAAwkkA.',
-    '.hAAAAAAAAAAAAA.',
-    '.hAAAAAAAAAAAAA.',
-    '.AAAAAAAAAAkAAk.',
-    '.ACCAAAAAAAAkkA.',
-    '.AABBBBBBBBAAAa.',
-    '.aABBBBBBBBBAa..',
-    '..aABBBBBBBAa...',
-    '..aAbbbbbbbAa...',
-    '...aaaaaaaaa....',
+    '..AwkkkAAAwkkk..',
+    '.hAwwwAAAAwwwAA.',
+    '.hAACCAAAAkAAkA.',
+    '.AABBBBBBBBkkBa.',
+    '..aABBBBBBBBBa..',
+    '..RRRRRRRRRRR...',
+    '..rrrRRRRrrrA...',
+    '..hAAaBBBBBhAA..',
+    '..aAAaBBBBBaAa..',
+    '...aaabbbbbba...',
   ],
   bird: [
     '......aa........',
@@ -221,11 +228,11 @@ const LEGS = {
 
 const CHARACTERS = [
   {
-    id: 'mossy', name: 'MOSSY', species: 'TREE FROG', body: 'frog', legs: 'chunky', outline: '#13261b',
-    pal: { A: '#5ccf5a', a: '#2f8d47', h: '#a6f27c', B: '#f4ec8e', b: '#cfc25f', w: '#ffffff', k: '#1b1b2e', C: '#ff8fae', c: '#c9507a', L: '#46b452', F: '#2f8d47' },
+    id: 'mossy', name: 'MOSSY', species: 'TREE FROG', body: 'frog', legs: 'chunky', outline: '#112936',
+    pal: { A: '#87de47', a: '#219058', h: '#d4ff76', B: '#fff7c2', b: '#f5ce72', w: '#ffffff', k: '#1b1b2e', C: '#ff8fae', c: '#c9507a', L: '#46b452', F: '#227454' },
     speed: 115, hearts: 3, ability: 'grip', scarf: '#ff4d6d', accent: '#7aff9a',
     tagline: 'STICKY FINGERS, STRETCHY TONGUE, BRAVE HEART.',
-    power: 'TONGUE GRAPPLE ({action}): SNATCH GEMS, PULL FOES & LATCH ONTO RINGS/WALLS. SLOW WALL-SLIDE!',
+    power: 'TONGUE GRAPPLE ({action}): GRAB GEMS AND ORBS, BONK FOES OR SWING FROM GOLD RINGS.',
     stats: { speed: 3, jump: 3, wall: 5, tough: 3 },
   },
   {
@@ -302,6 +309,10 @@ const CHARACTERS = [
   },
 ];
 
+for (const c of CHARACTERS) {
+  c.pal.R = c.scarf;
+  c.pal.r = mixColor(c.scarf, '#411138', .45);
+}
 const charById = (id) => CHARACTERS.find((c) => c.id === id) || CHARACTERS[0];
 function charUnlocked(c) {
   if (c.secret) return !!Save.data.secret || (typeof Save.totalStars === 'function' && Save.totalStars() >= 28);
@@ -318,6 +329,11 @@ function composeChar(def, bob, legKey, blink = false) {
     const lid = blink && r.includes('w');
     for (let x = 0; x < 16; x++) if (r[x] !== '.') rows[y][x] = lid && r[x] === 'w' ? 'A' : lid && r[x] === 'k' ? 'a' : r[x];
   });
+  if (def.body !== 'frog') {
+    // Keep the scarf inside each silhouette, above the belt line.
+    const row = rows[10 + bob];
+    for (let i=4;i<13;i++) if ('ABab'.includes(row[i])) row[i] = i < 7 ? 'r' : 'R';
+  }
   return rows.map((r) => r.join(''));
 }
 
@@ -354,7 +370,7 @@ function buildCharFrames(def) {
 //  Palettes & Sprite Rows
 // ---------------------------------------------------------------------
 const PAL = {
-  beetle: { A: '#e8434f', a: '#9b1d3a', h: '#ff9aa0', k: '#1d1a2b', w: '#ffffff' },
+  beetle: { Y: '#ffb22d', A: '#f4434d', a: '#9b1d3a', h: '#ff9aa0', k: '#1d1a2b', w: '#ffffff' },
   spiny: { S: '#dfe6f2', s: '#8a93ad', A: '#a8693f', a: '#6b3f22', k: '#1d1a2b', w: '#ffffff' },
   bat: { A: '#8a64e0', a: '#4f3596', w: '#ffd84a', k: '#1d1a2b' },
   plant: { R: '#ff5a7a', r: '#b02a50', w: '#ffffff', k: '#1d1a2b', G: '#4cc95a', g: '#2f8a45' },
@@ -419,8 +435,8 @@ const PAL = {
 };
 
 const SPRITE_ROWS = {
-  beetle0: ['....aaaaa.......', '..aAAAAAAAa.....', '.aAhhAAAAAAa....', '.AhAAAAAAAAAkk..', '.AAAAAaAAAAkwkk.', '.aAAAAaAAAAkkkk.', '.aaAAAaAAAaakkk.', '..aaaaaaaaaakk..', '..k..k...k..k...', '.k..k...k..k....'],
-  beetle1: ['....aaaaa.......', '..aAAAAAAAa.....', '.aAhhAAAAAAa....', '.AhAAAAAAAAAkk..', '.AAAAAaAAAAkwkk.', '.aAAAAaAAAAkkkk.', '.aaAAAaAAAaakkk.', '..aaaaaaaaaakk..', '...k..k...k..k..', '..k..k...k..k...'],
+  beetle0: ['....hhAAA.......','..AhhAAkAAa..A..','.AhwAAkkkAAak...','.AAAAAAkAkkkkk..','AkkAAAAAkkwwkkk.','AkkkAkAAkkwYkkk.','aAkAkkkaakkkkkk.','.aaaaaaakkkYYk..','..k..k...k..k...','.kk.kk..kk.kk...'],
+  beetle1: ['....hhAAA.......','..AhhAAkAAa...A.','.AhwAAkkkAAa.k..','.AAAAAAkAkkkkk..','AkkAAAAAkkwwkkk.','AkkkAkAAkkwYkkk.','aAkAkkkaakkkkkk.','.aaaaaaakkkYYk..','...k..k...k..k..','...kk.kk..kk.kk.'],
   spiny0: ['...s.s.s.s......', '..sSsSsSsSs.....', '.sSSSSSSSSSs....', '.SSAAAAAAAAAs...', 'sSAAAAAAAAwkA...', 'SAAAAAAAAAAAAk..', '.AAAAAAAAAAAAa..', '.aaAAAAAAAAaa...', '..k..k...k..k...', '.k..k...k..k....'],
   spiny1: ['...s.s.s.s......', '..sSsSsSsSs.....', '.sSSSSSSSSSs....', '.SSAAAAAAAAAs...', 'sSAAAAAAAAwkA...', 'SAAAAAAAAAAAAk..', '.AAAAAAAAAAAAa..', '.aaAAAAAAAAaa...', '...k..k...k..k..', '..k..k...k..k...'],
   bat0: ['k..............k', 'Ak............kA', 'AAk...a..a...kAA', '.AAk.aAAAAa.kAA.', '..AAAAwAAwAAAA..', '...AAAAAAAAAA...', '....aAkkkkAa....', '.....aAAAAa.....', '......a..a......'],
@@ -432,8 +448,8 @@ const SPRITE_ROWS = {
   wasp1: ['................', '................', '..wwwwwww.......', '..kYYkkYYkY.....', '.kYYYkYYkYYwk...', 'kkYYYkYYkYYYYk..', '.kYYYkYYkYYYk...', '..kkkkkkkkkk....', '................'],
   slime0: ['......hhh.......', '....hAAAAAA.....', '...hAAAAAAAA....', '..AAAAAwkAwkA...', '..AAAAAwkAwkA...', '.AAAAAAAAAAAAA..', '.aAAAAAAAAAAAa..', '..aaaaaaaaaaa...'],
   slime1: ['.....hhh........', '....hAAAA.......', '...hAAAAAA......', '...AAAAwkAwk....', '...AAAAwkAwk....', '...aAAAAAAAa....', '....aAAAAAa.....', '.....aaaaa......'],
-  gem0: ['...hhhhhh...', '..hwwAAAAh..', '.hwAAAAAAAh.', 'hAAAAAAAAAAa', 'aAAAAAAAAAAa', '.aAAAAAAAAa.', '..aAAAAAAa..', '...aAAAAa...', '....aAAa....', '.....aa.....'],
-  gem1: ['....hhhh....', '...hwAAAh...', '..hwAAAAAh..', '..hAAAAAAa..', '..aAAAAAAa..', '...aAAAAa...', '...aAAAAa...', '....aAAa....', '....aAAa....', '.....aa.....'],
+  gem0: ['...wwwwww...','..whhAAhhw..','.whhAAAAhha.','whwAAAAAAhha','aahhhhhhhaaa','.aAhhhhAAaa.','..aAhhAAaa..','...aAhAaa...','....ahaa....','.....aa.....'],
+  gem1: ['....hwwh....','...hhwAAh...','..hwwAAAhh..','..wAAhAAha..','..ahhhhaaa..','...ahhAAa...','...ahhAaa...','....ahAa....','....ahaa....','.....aa.....'],
   gem2: ['.....hh.....', '....hwAh....', '....hAAa....', '....hAAa....', '....aAAa....', '....aAAa....', '....aAAa....', '.....aa.....', '.....aa.....', '.....aa.....'],
   mimic0: ['...hhhhhh...', '..hwwAAAAh..', '.hwAAAAAAAh.', 'hAkrAAAkrAAa', 'aAkkAAAkkAAa', '.aAAAAAAAAa.', '..aAkkkkAa..', '...aAAAAa...', '...L....L...', '..LL....LL..'],
   mimic1: ['...hhhhhh...', '..hwwAAAAh..', '.hwAAAAAAAh.', 'hAkrAAAkrAAa', 'aAkkAAAkkAAa', '.aAAAAAAAAa.', '..aAkkkkAa..', '...aAAAAa...', '....L..L....', '....LL.LL...'],
@@ -446,22 +462,12 @@ const SPRITE_ROWS = {
   feather: ['....hh', '..aAAh', '.aAAa.', 'aAAa..', 'Aaa...'],
   stalactite: ['aAAAAAAAAAAAAAAa', '.aAAAAAAAAAAAAa.', '..aAAAAhAAAAAa..', '..aAAAhAAAAAAa..', '...aAAhAAAAAa...', '...aAhAAAAAAa...', '....aAhAAAAa....', '....aAhAAAAa....', '.....aAAAAa.....', '.....aAAAAa.....', '......aAAa......', '......aAAa......', '.......aa.......'],
   bossBody: [
-    '...............Y.Y......',
-    '..............aYYYa.....',
-    '.............aAAAAAa....',
-    '............aAAAAwwAa...',
-    '............AAAAAwrkAYY.',
-    '...........aAAAAAAAAYYYy',
-    '...........AAAAAAAAAAyy.',
-    '......aaa.aAAAAAAAAAa...',
-    '...aaaAAAaAAAAhhhAAAa...',
-    '..aAAAAAAAAAAhhhhAAAa...',
-    '.aAAAAAAAAAAAAhhhAAAa...',
-    'aAAaaaAAAAAAAAAAAAa.....',
-    'aAa...aAAAAAAAAAAa......',
-    'aa.....aaAAAAAAaa.......',
-    '.........YY..YY.........',
-    '........YYY.YYY.........',
+    '...............Y........','............Y.yYY..Y....','...........aYYYYYYYy....',
+    '.........ahhhhAAAAAa....','..........hAAAAAkkkAa...','........ahhhAAkkwrrkAYY.',
+    '.........haAAAkkrYrkYYYY','........aAAAAAAkkkkYYyyy','.........aaaaAAAAYyyya..',
+    '......ahhhAAAYYYYyAAa...','....ahhAAAhAAAyyYAhaa...','..ahhAAAAhAAhAArAhAa....',
+    '.aAAaaAAaAAaAAhAAaa.....','aAaa..aaAAaAaaaaaa......','aa......aayyaaayy.......',
+    '.........YYY..YYY.......',
   ],
   boar0: ['...........kk...', '.....aaaaaAAk...', '...aAAAAAAAAAa..', '..aAAhhAAAAAwkA.', '.aAAhAAAAAAAkkAA', 'aAAAAAAAAAAAAPPw', 'aAAAAAAAAAAAAPpw', '.aAAAAAAAAAAAAa.', '..aaaaaaaaaaaa..', '..kk..kk..kk.kk.', '..k...k....k..k.'],
   boar1: ['...........kk...', '.....aaaaaAAk...', '...aAAAAAAAAAa..', '..aAAhhAAAAAwkA.', '.aAAhAAAAAAAkkAA', 'aAAAAAAAAAAAAPPw', 'aAAAAAAAAAAAAPpw', '.aAAAAAAAAAAAAa.', '..aaaaaaaaaaaa..', '...kk..kk.kk.kk.', '....k..k...k..k.'],
@@ -745,6 +751,12 @@ const SPRITE_ROWS = {
 
 const ART = {};
 function buildArt() {
+  ART.burr = [false,true].map(flip => makeSprite([
+    '.......hh.......','...h..hRRh..h...','...Rh.RRRR.hR...','...RRRRRRRRRR...',
+    '....RrRRRRrR....','..RRRkkkkkkRRR..','.RRRkwkkkkwkRRR.','hRRRkwwkkwwkRRRh',
+    'hRRRkkkkkkkkRRRh','.rRRRkwwwwkRRRr.','..rRRRkkkkRRRr..','....rRRRRRRr....',
+    '...RRrrrrrrRR...','...rh.rrrr.hr...','...r..hrrh..r...','.......hh.......',
+  ].map(row=>flip?[...row].reverse().join(''):row),{...PAL.plant,h:'#ffe28a'},INK,'burr'));
   const S = SPRITE_ROWS, mk = (k, pal, ol) => makeSprite(S[k], pal, ol, k);
   ART.chars = {};
   for (const c of CHARACTERS) ART.chars[c.id] = buildCharFrames(c);
@@ -915,100 +927,71 @@ function buildBossFrames(pal) {
 
 // Boss 1: King Bramblehorn — armored mossy giant boar chieftain (34x26)
 function buildBrambleBoss(pal) {
-  const mk = (mad, legs) => {
+  const mk = (mad, legs, stun = false) => {
     const rows = [
-      '..............Y..Y..Y.............',
-      '.............YYYYYYYYy............',
-      '........gGGggAAAAAAAAgGGg.........',
-      '......gGGGGGGAAAAAAAAAGGGg........',
-      '....aAAAGGGhhAAAAAAAAAAGAAa.......',
-      '...aAAAAhhhAAAAAAAAAAAAAwkAa......',
-      '..aAAAAhhAAAAAAAAAAAAAAA' + (mad ? 'rk' : 'wk') + 'AAa.....',
-      '.aAAAAAAAAAAAAAAAAAAAAAAkkAAa..ww.',
-      'aAAAAAAAAAAAAAAAAAAAAAAAAAAaAAwww.',
-      'aAAhAAAAAAAAAAAAAAAAAAAAAAAAAwwww.',
-      'aAAhAAAAAAAAAAAAAAAAAAAAAAAAAaaww.',
-      'aAAAAAAAAAAAAAAAAAAAAAAAAAAAAaa...',
-      '.aAAAAAAAAAAAAAAAAAAAAAAAAAAaa....',
-      '..aaAAAAAAAAAAAAAAAAAAAAAAaaa.....',
-      '....aaaaaaaaaaaaaaaaaaaaaa........',
-      legs === 0 ? '....kkk....kkk......kkk...kkk.....' : '.....kkk..kkk........kkk.kkk......',
-      legs === 0 ? '...kkk......kkk....kkk.....kkk....' : '.....kkk..kkk........kkk.kkk......',
-    ];
-    return makeSprite(rows, pal, '#140c0a', 'bramble');
+      '................Y',
+      '.............Y.YYY..Y',
+      '........G....YYYYYYyy...',
+      '......h.GGg..yyryyyyy..hh',
+      '......GhGGGggAAAAAAAaaAhA...G.',
+      '....GGGGGggAAAAhaAaaAhhAAaGGG',
+      '...gGGGggAhhAAAhaaakAAaaAAAa',
+      '..gGGghhAAaAAaAAhaAkkkaAAAAAa',
+      '.gGggAAAhAAaAhAaAAaaakkkAAAAAa..w',
+      '.aagAAaaaAAaAAaAAAaaakwXkAAAaa.ww',
+      'aAhAAAaAhAAaaAaaAAaaakkkAAhhhhww',
+      'aAAaahAAaAaaAAaaaAwAAaAaaAhAAwwa',
+      'aAaAaAaaAaaAAaaaaAwwAaaaaAhkAwwka',
+      '.aAaaaaaaAAaAaaaaaAwwwaaAAhAAAAaa',
+      '..aaaaaAAAaaaaAaaaaaawwwaaaaaaaa',
+      '...aaAAAaaaaaaAAAAaaaaaaakkkka',
+      '....aAAaaa....aAAaaa..aAAaaa',
+      legs ? '.....aAAa.aa....aAAa...aAAa' : '...aAAa..aaa..aAAa......aAAa',
+      legs ? '.....kkkk.kk....kkkk...kkkk' : '...kkkk..kkk..kkkk......kkkk',
+    ].map(row => row.replace('X',stun?'k':mad?'r':'w').padEnd(34,'.'));
+    return makeSprite(rows,pal,'#201324','bramble');
   };
-  return {
-    walk0: mk(false, 0),
-    walk1: mk(false, 1),
-    charge: mk(true, 0),
-    stun: makeSprite([
-      '..............Y..Y..Y.............',
-      '.............YYYYYYYYy............',
-      '........gGGggAAAAAAAAgGGg.........',
-      '......gGGGGGGAAAAAAAAAGGGg........',
-      '....aAAAGGGhhAAAAAAAAAAGAAa.......',
-      '...aAAAAhhhAAAAAAAAAAAAAkkAa......',
-      '..aAAAAhhAAAAAAAAAAAAAAAkkAAa.....',
-      '.aAAAAAAAAAAAAAAAAAAAAAAkkAAa..ww.',
-      'aAAAAAAAAAAAAAAAAAAAAAAAAAAaAAwww.',
-      'aAAhAAAAAAAAAAAAAAAAAAAAAAAAAwwww.',
-      'aAAhAAAAAAAAAAAAAAAAAAAAAAAAAaaww.',
-      'aAAAAAAAAAAAAAAAAAAAAAAAAAAAAaa...',
-      '.aAAAAAAAAAAAAAAAAAAAAAAAAAAaa....',
-      '..aaAAAAAAAAAAAAAAAAAAAAAAaaa.....',
-      '....aaaaaaaaaaaaaaaaaaaaaa........',
-      '....kkk....kkk......kkk...kkk.....',
-      '....kkk....kkk......kkk...kkk.....',
-    ], pal, '#140c0a', 'brambleStun'),
-  };
+  return {walk0:mk(false,0),walk1:mk(false,1),charge:mk(true,0),stun:mk(false,1,true)};
 }
 
-// Boss 2: Ignis Rex — molten magma wyrm/salamander (34x24)
+// A volcanic salamander with plates of obsidian and an ember-filled jaw.
 function buildIgnisBoss(pal) {
-  const mk = (mouthOpen, crestShift) => {
-    const c1 = crestShift ? '..Y..Y..Y..' : '.Y..Y..Y...';
+  const mk = (open, tall) => {
     const rows = [
-      '..........' + c1 + '.............',
-      '.........yYYYYYYYYYy..............',
-      '.......aAAAAAAAAAAAAAa............',
-      '.....aAAOOhAAAAAAAOOhAAa..........',
-      '....aAAOOhAAAAAAAAAOhAAAa.........',
-      '...aAAAhhAAAAAAAAAAAwkAAAa........',
-      '..aAAAhhAAAAAAAAAAAAkkAAAAa.......',
-      '.aAAAAAAAAAAAAAAAAAAAAAAAAAa......',
-      'aAAYYAAAAAAAAAAAAAAAAA' + (mouthOpen ? 'kkkkkk' : 'AAAAAA') + 'a.....',
-      'aAYYYAAAAAAAAAAAAAAAAA' + (mouthOpen ? 'kYYYYk' : 'aAAAAA') + 'a.....',
-      '.aAYYAAAAAAAAAAAAAAAAA' + (mouthOpen ? 'kkkkkk' : 'AAAAAA') + 'a.....',
-      '..aAAAAAAAAAAAAAAAAAAAAAAAAa......',
-      '...aAAOOAAAAAAAAAAAAOOAAAAa.......',
-      '....aaOOaaaaaaaaaaaaOOaaaa........',
-      '.....aAAa..........aAAa...........',
-      '....aAAaa..........aAAaa..........',
-    ];
-    return makeSprite(rows, pal, '#18080a', 'ignis');
+      tall ? '................Y.....Y' : '.................Y',
+      '...........Y...YY.y..YY....Y',
+      '...........YY.yYYyY.yYy..yY',
+      '.......Y..yYYyYYYyYyYyy.yYy',
+      '.......Yy.yyAAOOOAyAAOyyyaa',
+      '......yAYyAAOOoooOOAAAOAAAah',
+      '.....yYAAOOOoAAAaooOOAhhAAAAh',
+      '.....aAAOooAYYyAAaaoookkAAAhAaa',
+      '....aAOooAYyAAaAaaaakwwkAaaaaAAha',
+      '.Y.aAOoAYyAAaAOooAaaakkAYyAAAkAAa',
+      'YYyAOoAYAAAaOOoAoOAaaAYYYyyyyyyya',
+      open ? 'yAYaoAAAYaAOoAAaooAAakwwkkkwkkk' : 'yAYaoAAAYaAOoAAaooAAakkkkkkkkkk',
+      open ? 'aAAaAAAYyAOoAhhAaooAAkYYYYyyyyy' : 'aAAaAAAYyAOoAhhAaooAAaaAAaaAAaa',
+      open ? '.aaAAAYyAAOAAhhAAaoAakwwkkkwkkk' : '.aaAAAYyAAOAAhhAAaoAaaaaaaaaaa',
+      '...aaaAaaAOAAAAAaoAaayyyAAAAAaa',
+      '.....aAAaAaaAAaaAaaaAaaaaaaa',
+      '.....aAOoa..aaaa....aAOoa',
+      '....aAOOoa.........aAOOoa',
+      '....wwaaww.........wwaaww',
+    ].map(row => row.padEnd(34,'.'));
+    return makeSprite(rows,pal,'#1b1126','ignis');
   };
-  return { idle0: mk(false, false), idle1: mk(false, true), roar: mk(true, true) };
+  return { idle0:mk(false,false), idle1:mk(false,true), roar:mk(true,true) };
 }
 
 // Boss 3: Glacia the Frost Owl — regal giant crystal owl (42x32)
 function buildGlaciaBoss(pal) {
   const bodyRows = [
-    '.........C..CC..C.......',
-    '........hCCCCCCCCa......',
-    '.......hAAAAAAAAAAa.....',
-    '......hAAhhAAAAhhAAa....',
-    '.....hAAAwkAAAAwkAAa....',
-    '.....hAAAccYYYYccAAa....',
-    '.....hAAAAAYYYYAAAAa....',
-    '....aAAAAhAAAAAAhAAAa...',
-    '...aAAhhAAAAAAAAAAhhAa..',
-    '...aAAhAAACCCCCAAAhAAa..',
-    '...aAAAAAACCCCCAAAAAAa..',
-    '....aAAAAhAAAAAhAAAAa...',
-    '.....aAAAAAAAAAAAAAa....',
-    '......aaAAAAAAAAAaa.....',
-    '........YY....YY........',
-    '.......YYY....YYY.......',
+    '......C....hh....C......','......hC..ChhC..Ch......','......hCChCCCCchCa......',
+    '....ChhhAAhYYhAAhhhC....','.....hAAccAAAAcchAa.....','....hAAkkwccccwkkAAa....',
+    '....hAAkkYkcckYkkAAa....','....aAAckkcYYckkcAAa....','...aAhAAAAAYYAAAAAhAa...',
+    '..aAhAAhAAAYYAAAhAAhAa..','...aAAhAACAAAACAAhAAa...','....aAAACcCAACcCAAAa....',
+    '.....aAAAccCCccAAAa.....','......aAAAAAAAAAAa......','.......aaYYaaYYaa.......',
+    '........YYY..YYY........',
   ];
   const S = SPRITE_ROWS;
   const farPal = { ...pal, A: pal.a, h: pal.A, a: '#1c3860' };
@@ -1021,9 +1004,9 @@ function buildGlaciaBoss(pal) {
     const far = makeSprite(wings[k], farPal, '#102038', 'gWingFar');
     const build = (b) => {
       const c = newCanvas(44, 34); const g = c.getContext('2d');
-      g.drawImage(far.c, 22, 6 + (k === 'up' ? -2 : 0));
+      g.drawImage(far.f, 28, 9 + (k === 'up' ? -2 : 0));
       g.drawImage(b.c, 9, 10);
-      g.drawImage(near.c, 2, 8 + (k === 'up' ? -4 : 0));
+      g.drawImage(near.c, 0, 10 + (k === 'up' ? -4 : 0));
       return wrapSprite(c);
     };
     out[k] = build(body);

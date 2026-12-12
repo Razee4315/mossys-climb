@@ -110,8 +110,8 @@ function hazardContacts() {
   if (p.dead || p.poof > 0) return;
   const cx = p.x + p.w / 2, cy = p.y + p.h / 2;
   const touch = (x, y, r) => Math.abs(cx - x) < r + p.w / 2 - 1 && Math.abs(cy - y) < r + p.h / 2 - 2;
-  for (const s of level.saws) if (touch(s.x, s.y, s.r - 2)) { if (!starOn() && !titanOn() && p.swoopT <= 0) hurtPlayer(s.x); }
-  for (const f of level.firebars) for (const [x, y] of firebarBalls(f, level.time)) if (touch(x, y, 3)) { if (!starOn() && !titanOn() && p.swoopT <= 0) hurtPlayer(x); break; }
+  for (const s of level.saws) if (touch(s.x, s.y, s.r - 2)) { if (!starOn() && !titanOn() && p.swoopT <= 0) hurtPlayer(s.x,1,'blade'); }
+  for (const f of level.firebars) for (const [x, y] of firebarBalls(f, level.hazardTime)) if (touch(x, y, 3)) { if (!starOn() && !titanOn() && p.swoopT <= 0) hurtPlayer(x,1,'firebar'); break; }
   const C = level.chaser;
   if (C && C.active && p.x < C.x + 6) killPlayer('saw');
 }
@@ -271,7 +271,7 @@ function drawHazardsFront(t) {
   }
   for (const f of L.firebars) {
     if (!onScreen(f.x, f.y, 50)) continue;
-    const balls = firebarBalls(f, t);
+    const balls = firebarBalls(f, level.hazardTime);
     for (const [x, y] of balls) glow('orange', x, y, 9, 0.9);
     for (const [x, y] of balls) {
       ctx.fillStyle = '#c82a10'; ctx.fillRect(Math.round(x) - 3, Math.round(y) - 3, 6, 6);

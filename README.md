@@ -1,6 +1,4 @@
-<p align="center">
-  <img src="docs/logo.svg" alt="Mossy's Climb" width="440">
-</p>
+![Mossy’s Climb title screen](docs/title.png)
 
 <p align="center">
   <b>A tiny pixel-art platformer about climbing a very tall mountain.</b><br>
@@ -12,27 +10,25 @@
   <a href="https://github.com/Razee4315/mossys-climb/releases/latest"><img src="https://img.shields.io/github/v/release/Razee4315/mossys-climb?style=for-the-badge&label=Android%20APK&color=ffd84a&labelColor=1a1428" alt="Download the Android APK"></a>
 </p>
 
+Open [04-platformer.html](04-platformer.html) locally to play offline. Select **Start Climb** to go straight into the meadow, or press **X** on the title screen to watch the story.
+
 <table>
   <tr>
-    <td><img src="docs/ruins.png" alt="Sky Ruins: a gem grows legs and runs"></td>
-    <td><img src="docs/boss.png" alt="Stormbeak's Roost: the boss fight"></td>
-  </tr>
-  <tr>
-    <td><img src="docs/frost.png" alt="Frostbite Peaks: ice, wind and spikes"></td>
-    <td><img src="docs/climbers.png" alt="Choose your climber"></td>
+    <td><img src="docs/retry.png" alt="A retry in Mossy Meadow with a warning over the red buds"></td>
+    <td><img src="docs/bramblehorn.png" alt="Mossy faces King Bramblehorn in Boss Rush"></td>
   </tr>
 </table>
 
-## What's up the mountain (v2.0.0)
+## What's up the mountain
 
-- **14 levels across 12 painterly biomes**, from Mossy Meadow and Whisperwood to Bramblehorn's Hollow, Crystal Sanctum, Ignis Crucible, Frostqueen's Spire, Cloud Garden, and Stormbeak's Roost — with **4 multi-phase Boss fights**!
-- **10 playable climbers**, EVERY one with a unique active power + universal Crouch-Slide & **Super Fever Burst**:
-  - **Mossy** (Tongue Grapple + Wall Grip), **Pip** (Double Jump + Gale Gust), **Ember** (8-Way Flame Dash that resets on KO), **Bruno** (5 Hearts + Seismic Slam & Shockwaves), **Luna** (Ear Glide + Moon Phase Blink), **Coral** (Bubble Cannon that traps foes as bouncy platforms), **Quill** (Turbo Spin-Roll + Wall Ricochet), **Zap** (Chain Lightning Arc), **Nyx** (Phantom Swoop + Night Vision), and **Golden Mossy** (Legendary hybrid).
-- **7 Power-up Orbs:** Super Star, Bubble Shield, Sky Wings, Gem Magnet, **Time Crystal** (slow-mo!), **Inferno Orb** (orbiting fireballs!), and **Titan Acorn** (grow giant!).
-- **20 enemy types + 4 Multi-Phase Bosses:** King Bramblehorn, Ignis Rex, Glacia the Frost Monarch, and Stormbeak Emperor — plus a **Boss Rush** mode!
-- **Bonuses & Replayability:** Hidden **Golden Relics** (1 per level), **Campfire Gem Shop** (6 equippable Charms & 6 Cosmetic Hats), **12 Trophies**, Combo Style Rank meter, Dash Crystals, Grapple Rings & Boost Rings!
-- **Painterly pixel-art backgrounds & 60 FPS optimization:** Non-geometric dithered mountains, organic foliage, swaying grass, pre-baked lighting masks, zero-GC pooled particles, and **77 layered SFX + 18 dynamic music tracks**.
-- **No engine, no libraries, no image files.** Everything is generated procedurally in code.
+- **14 levels, 12 biomes and 4 bosses.** Climb from the meadow to Stormbeak’s Roost or take on all four fights in Boss Rush. Watch the landing marks and look for an opening after each attack.
+- **60 surprise traps and 45 checkpoints.** Each trap starts as you approach. Listen for its cue and watch the ground. After a fall, a dotted trail shows your last moves and a short tip tells you what to try next.
+- **10 climbers.** Mossy can snag rings and pickups with his tongue. Other climbers can blink, glide, roll, dash or turn enemies into bouncing bubbles. Every climber can slide and unleash a Super.
+- **7 power-ups.** Use a shield to survive a trap, slow spinning flames with a Time Crystal or pull in gems with a magnet. Dodge traps cleanly to charge your Super. Rollers and double bursts also pay bonus gems once per encounter.
+- **Hidden routes and rewards.** Collect relics, spend gems on hats and charms at the camp shop, and earn 12 trophies.
+- **Difficulty options.** Surprise traps are lethal by default. Switch on Assist for practice or One Hit KO for a tougher run.
+
+The game draws its pixel art on Canvas and synthesizes its score and sound effects in the browser.
 
 ## Controls
 
@@ -54,7 +50,8 @@ Gamepads work too. Progress saves automatically.
 
 ```bash
 node tools/build.js       # bundle src/ into 04-platformer.html and dist/index.html
-node tools/verify.js 4    # prove level 4 is beatable (a few minutes per level)
+npm test                  # check traps, respawns, power-ups, Meadow and Boss Rush
+node tools/verify.js 4    # search for a route through level 4 within a state budget
 ```
 
 - `src/` holds the game modules and `shell.html`. Never edit `04-platformer.html` by hand.
